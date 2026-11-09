@@ -67,7 +67,7 @@ function extract_reads($roi_source, $roi_target)
 		file_put_contents($tmp_source_bed, implode("\n", $roi_source));
 		$parser->execApptainer("samtools", "samtools view", "-T {$genome} -h --region-file {$tmp_source_bed} -@ {$threads} -o {$source_reads_bam} {$in}", [$in, $genome]);
 		$source_reads_bam_filtered = $parser->tempFile("_source_reads_filtered.bam");
-		$parser->execApptainer("ngs-bits", "BamFilter", "-in {$source_reads_bam} -out {$source_reads_bam_filtered} -maxMQ {$max_mq}");
+		$parser->execApptainer("ngs-bits", "BamFilter", "-in {$source_reads_bam} -out {$source_reads_bam_filtered} -minMQ 0 -maxMQ {$max_mq}");
 	}
 	
 
@@ -217,6 +217,7 @@ foreach ($source_by_gene as $gene => $roi_source)
 	print "re-mapping reads for gene {$gene}...\n";
 	$reads_r1 = $extracted_reads[$gene][0];
 	$reads_r2 = $extracted_reads[$gene][1];
+	
 	$custom_genome = "{$masked_genome_folder}/{$gene}_{$build}.fa";
 	if (!file_exists($custom_genome)) trigger_error("Custom genome file '{$custom_genome}' does not exist!", E_USER_ERROR);
 	$remapped_bams[$gene] = remap_reads($reads_r1, $reads_r2, $custom_genome);
