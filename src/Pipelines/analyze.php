@@ -153,7 +153,7 @@ $somatic_custom_panel = get_path("data_folder") . "/enrichment/somatic_VirtualPa
 //variant calling
 $vcffile = $folder."/".$name."_var.vcf.gz";
 $vcffile_annotated = $folder."/".$name."_var_annotated.vcf.gz";
-$varfile = $folder."/".$name.".GSvar";
+$varfile = $folder."/".$name.".GSvar.gz";
 $rohfile = $folder."/".$name."_rohs.tsv";
 $baffile = $folder."/".$name."_bafs.igv";
 $ancestry_file = $folder."/".$name."_ancestry.tsv";
@@ -576,7 +576,7 @@ if (in_array("vc", $steps))
 				$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true));
 
 				//zip
-				$pipeline[] = array("", $parser->execApptainer("htslib", "bgzip", "-c > $vcffile", [], [dirname($vcffile)], true));
+				$pipeline[] = array("", $parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} > $vcffile", [], [dirname($vcffile)], true));
 
 				//execute pipeline
 				$parser->execPipeline($pipeline, "Dragen small variants post processing");
@@ -745,7 +745,7 @@ if (in_array("vc", $steps))
 				$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true));
 
 				//zip
-				$pipeline[] = array("", $parser->execApptainer("htslib", "bgzip", "-c > $vcffile_mito", [], [], true));
+				$pipeline[] = array("", $parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} > $vcffile_mito", [], [], true));
 
 				//execute pipeline
 				$parser->execPipeline($pipeline, "Dragen small variants post processing (chrMT)");
@@ -1167,7 +1167,7 @@ if (in_array("sv", $steps))
 			}
 	
 			//bgzip and index
-			$parser->execApptainer("htslib", "bgzip", "-c $vcf_marked > $sv_manta_file", [], [dirname($sv_manta_file)]);
+			$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $vcf_marked > $sv_manta_file", [], [dirname($sv_manta_file)]);
 			$parser->execApptainer("htslib", "tabix", "-p vcf $sv_manta_file", [], [dirname($sv_manta_file)]);
 		}
 		else
