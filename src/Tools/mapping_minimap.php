@@ -90,7 +90,7 @@ if ($bam_input)
 $minimap_options = [
 	"-a",
 	"--MD",
-	"-x ".($platform=="PacBio" ? "map-hifi" : "map-ont"),
+	"-x ".($platform=="PacBio" ? "map-hifi" : "lr:hq"),
 	"--eqx",
 	"-t {$threads}",
 	"-R '@RG\\t" . implode("\\t", $group_props) . "'",
