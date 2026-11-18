@@ -437,7 +437,8 @@ if (in_array("vc", $steps))
 		//add to main variant list
 		$vcf_merged = $parser->tempFile("_merged_mito.vcf");
 		$parser->execApptainer("ngs-bits", "VcfAdd", "-in {$vcf_file} {$tmp_mito} -skip_duplicates -filter mito -filter_desc Himito_mito_calling. -out {$vcf_merged}", [$vcf_file]);
-		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$vcf_merged} > {$vcf_file}", [$vcf_merged], [dirname($vcf_file)]);	}
+		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$vcf_merged} > {$vcf_file}", [$vcf_merged], [dirname($vcf_file)]);
+	}
 	//ONT
 	else if (get_path("use_clair3"))
 	{

@@ -184,6 +184,7 @@ function remove_blacklist_variants($vcf, $blacklist, $flag_blacklist)
 
 //init
 $genome = genome_fasta($build);
+$out = realpath2($out);
 
 //split target/source by gene
 $target_by_gene = split_bed_by_gene($target);
@@ -243,9 +244,6 @@ if (!empty($blacklist))
 	$tmp_vcf = remove_blacklist_variants($tmp_vcf, $blacklist, $flag_blacklist);
 }
 
-$parser->moveFile($tmp_vcf, $out);
-$parser->execApptainer("htslib", "tabix", "-f -p vcf {$out}", [], [dirname($out)]);
-
 if ($keep_bam)
 {
 	$out_cram = dirname($out)."/".basename($out, ".vcf.gz").".cram";
@@ -253,5 +251,7 @@ if ($keep_bam)
 	$parser->execApptainer("samtools", "samtools index", "-@ {$threads} {$out_cram}", [], [dirname($out_cram)]);
 }
 
+$parser->moveFile($tmp_vcf, $out);
+$parser->execApptainer("htslib", "tabix", "-f -p vcf {$out}", [], [dirname($out)]);
 
 ?>

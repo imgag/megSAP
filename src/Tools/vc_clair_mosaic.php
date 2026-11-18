@@ -20,7 +20,9 @@ $parser->addInt("target_extend",  "Call variants up to n bases outside the targe
 $parser->addInt("threads", "The maximum number of threads used.", true, 1);
 $parser->addFlag("keep_temp_data", "Keep clair temp folder in sample folder.", true);
 $parser->addString("build", "The genome build to use.", true, "GRCh38");
-
+$parser->addFlag("enable_post_filtering", "Enable variants post-processing using haplotype consistency checking (clair-mosaic parameter).", true);
+$parser->addFlag("enable_baymgd_tagging", "Enable BayMGD tagging using Bayesian mosaic-germline discriminator (clair-mosaic parameter).", true);
+$parser->addFlag("enable_mosaicbase_tagging", "Enable mosaic variant database tagging using MosaicBase (clair-mosaic parameter).", true);
 extract($parser->parse($argv));
 
 //init
@@ -53,11 +55,14 @@ $args[] = "--platform {$model}";
 
 $args[] = "--sample_name {$name}";
 $args[] = "--enable_indel_calling";
+//enable post-filtering
+if ($enable_post_filtering) $args[] = "--enable_post_filtering";
+if ($enable_baymgd_tagging) $args[] = "--enable_baymgd_tagging";
+if ($enable_mosaicbase_tagging) $args[] = "--enable_mosaicbase_tagging";
 
 // add input files
 $in_files[] = $bam;
 $in_files[] = $genome;
-
 
 
 //calculate target region

@@ -26,7 +26,7 @@ function split_bed_by_gene($bed_file)
 	foreach ($buffer as $line) 
 	{
 		list(, , , $gene) = explode("\t", $line);
-		if (!isset($gene)) $region_by_gene[$gene] = [];
+		if (!isset($region_by_gene[$gene])) $region_by_gene[$gene] = [];
 		$region_by_gene[$gene][] = $line;
 	}
 

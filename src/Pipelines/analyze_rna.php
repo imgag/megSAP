@@ -858,7 +858,7 @@ if (in_array("ma", $steps) || in_array("rc", $steps) || in_array("an", $steps))
 	}
 	if (isset($target_file) && $target_file != "") 
 	{
-		$args[] = "-roi {$target_file}";
+		$args[] = "-roi ".realpath($target_file);
 		$in_files[] = $target_file;
 	}
 	if (file_exists($splicing_gene))
