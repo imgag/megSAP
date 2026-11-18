@@ -2191,11 +2191,21 @@ function target_region_is_genome_wide($target_file)
 	return bed_size($target_path) > 3e9;
 }
 
-function get_processed_sample_hpos(&$db, $ps_name)
+function get_processed_sample_hpos(&$db, $ps_name, $add_term_names=false)
 {
 	$ps_id = get_processed_sample_id($db, $ps_name);
 	$s_id = $db->getValue("SELECT sample_id FROM processed_sample WHERE id='$ps_id'");
-	return $db->getValues("SELECT disease_info FROM sample_disease_info WHERE sample_id='$s_id' AND type='HPO term id'");
+	$hpos_ids = $db->getValues("SELECT disease_info FROM sample_disease_info WHERE sample_id='$s_id' AND type='HPO term id'");
+	if ($add_term_names)
+	{
+		for($i=0; $i<count($hpos_ids); ++$i)
+		{
+			$hpo_id = $hpos_ids[$i];
+			$hpos_ids[$i] .= " ".$db->getValue("SELECT name FROM hpo_term WHERE hpo_id='$hpo_id'", "unknown term");
+		}
+	}
+	
+	return $hpos_ids;
 }
 
 function phenotype_roi(&$db, $ps_name)
@@ -2799,5 +2809,28 @@ function log_analysis_time($db, $type, $samples, $threads, $steps, $steps_all, $
 	$min = number_format($sec/60.0, 2, ".", "");
 	$db->executeStmt("INSERT INTO `analysis_time`(`type`, `samples`, `processing_system_id`, `dragen_used`, `server`, `threads`, `min`) VALUES ('$type','".implode(" ", $samples)."',$sys_id,'".($dragen_used ? "1" : "0")."','$server',$threads,$min)");
 }
+
+
+//Returns father/mother of a given processed sample
+function get_trio_parents(&$db_conn, $ps)
+{
+	$info = get_processed_sample_info($db_conn, $ps, false, true);
+	if (is_null($info)) return NULL;
+	$s_id = $info['s_id'];
+	$sys_id = $info['sys_id'];
+	
+	//check if father/mother are defined
+	$s_id_mother = $db_conn->getValue("SELECT s.id FROM sample_relations sr, sample s WHERE s.id=sr.sample1_id AND sr.relation='parent-child' AND sample2_id='{$s_id}' AND s.gender='female'", "");
+	$s_id_father = $db_conn->getValue("SELECT s.id FROM sample_relations sr, sample s WHERE s.id=sr.sample1_id AND sr.relation='parent-child' AND sample2_id='{$s_id}' AND s.gender='male'", "");
+	if ($s_id_mother=="" || $s_id_father=="") return NULL;
+	
+	//select latest processing of father/mother with same system
+	$ps_id_mother = $db_conn->getValue("SELECT id FROM processed_sample WHERE sample_id={$s_id_mother} AND processing_system_id={$sys_id} ORDER BY id DESC LIMIT 1", "");
+	$ps_id_father = $db_conn->getValue("SELECT id FROM processed_sample WHERE sample_id={$s_id_father} AND processing_system_id={$sys_id} ORDER BY id DESC LIMIT 1", "");
+	if ($ps_id_mother=="" || $ps_id_father=="") return NULL;
+	
+	return array(processed_sample_name($db_conn, $ps_id_father), processed_sample_name($db_conn, $ps_id_mother));
+}
+
 
 ?>
