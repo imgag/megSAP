@@ -14,35 +14,77 @@ $parser->addEnum("data_type", "Data type of the input data", false, ["pacbio", "
 //optional
 $parser->addInt("threads", "The maximum number of threads used.", true, 1);
 $parser->addString("build", "The genome build to use.", true, "GRCh38");
-$parser->addFlag("keep_additional_data", "Keep all calling files in separate folder (same directory as '-out')");
 $parser->addString("name", "Sample name used for output VCF. If unset, BAM base name is used.", true, "");
 extract($parser->parse($argv));
 
 //init
 $genome = genome_fasta($build);
 $gz_output = ends_with(strtolower($out), ".vcf.gz");
-$tmp_folder = $parser->tempFolder("himito");
 if ($name=="") $name = basename2($bam);
+$out = realpath2($out);
 
 //extract chrMT
 $genome_mito = $parser->tempFile("chrMT.fa");
 $parser->execApptainer("samtools", "samtools faidx", "-o {$genome_mito} {$genome} chrMT", [$genome]);
 $parser->execApptainer("samtools", "samtools faidx", "{$genome_mito}");
 
-//run himito
+//extract MT reads
+$mt_bam = $parser->tempFile("_mtDNA.bam");
+$numts_bam = $parser->tempFile("_numts.bam");
 $args = [];
 $args[] = "--input-bam {$bam}";
 $args[] = "--threads {$threads}";
 $args[] = "--chromo chrMT";
+$args[] = "--mt-output {$mt_bam}";
+$args[] = "--numts-output {$numts_bam}";
+$parser->execApptainer("Himito", "Himito filter", implode(" ", $args), [$bam]);
+
+//denoise ONT reads
+if (($data_type == "ont-r10") || ($data_type == "ont-r9"))
+{
+	$mt_bam_denoised = $parser->tempFile("_mtDNA.bam");
+	$args = [];
+	$args[] = "--input {$mt_bam}";
+	$args[] = "--threads {$threads}";
+	$args[] = "--output {$mt_bam_denoised}";
+	$args[] = "--reference {$genome_mito}";
+	$args[] = "--data-type {$data_type}";
+	$args[] = "--indels";
+	$parser->execApptainer("Himito", "Himito denoise", implode(" ", $args), [$bam]);
+	$data_type = "ont-denoised";
+}
+else
+{
+	//PacBio data doesn't need denoising
+	$mt_bam_denoised = $mt_bam;
+}
+
+//build mito graph
+$mito_graph = $parser->tempFile("_mito_graph.gfa");
+$args = [];
+$args[] = "--input-read-path {$mt_bam_denoised}";
+$args[] = "--threads {$threads}";
 $args[] = "--reference-path {$genome_mito}";
-$args[] = "--data-type {$data_type}";
-$args[] = "--output-prefix {$tmp_folder}/{$name}";
+$args[] = "--output {$mito_graph}";
+$parser->execApptainer("Himito", "Himito build", implode(" ", $args), [$bam]);
+
+//call variants
+$mito_vcf = $parser->tempFile("_mito.vcf");
+$args = [];
+$args[] = "--graphfile {$mito_graph}";
+$args[] = "--threads {$threads}";
+$args[] = "--reference-fasta {$genome_mito}";
 $args[] = "--sample-id {$name}";
-$parser->execApptainer("Himito", "Himito quick-start", implode(" ", $args), [$bam]);
+$args[] = "--data-type {$data_type}";
+$args[] = "--output-file {$mito_vcf}";
+if ($data_type === "ont-denoised") $args[] = "--bam {$mt_bam}";
+
+$parser->execApptainer("Himito", "Himito call", implode(" ", $args), [$bam]);
+
 
 //post-processing
 $pipeline = [];
-$pipeline[] = ["cat", "{$tmp_folder}/{$name}.vcf"];
+$pipeline[] = ["cat", $mito_vcf];
 $pipeline[] = ["sed", "'s/^chrM/chrMT/1'"];
 $pipeline[] = ["", $parser->execApptainer("vcflib", "vcfallelicprimitives", "-kg", [], [], true)];
 $pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "", [], [], true)];
@@ -58,14 +100,6 @@ else
 }
 $parser->execPipeline($pipeline, "Himito post processing");
 
-// if ($gz_output) $parser->execApptainer("htslib", "tabix", "-f -p vcf $out", [], [dirname($out)]);
-
-if ($keep_additional_data)
-{
-	//copy additional data
-	$out_folder = dirname($out)."/himito/";
-	if (!file_exists($out_folder)) mkdir($out_folder);
-	$parser->exec("cp", "{$tmp_folder}/* {$out_folder}/");
-}
+if ($gz_output) $parser->execApptainer("htslib", "tabix", "-f -p vcf $out", [], [dirname($out)]);
 
 ?>
