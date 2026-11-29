@@ -13,7 +13,7 @@ $parser->addInfile("in",  "Input file in VCF or VCF.GZ format.", false);
 $parser->addOutfile("out", "Output file in VCF format.", false);
 extract($parser->parse($argv));
 
-//convert VCF to intput TSV
+//convert VCF to input TSV
 $tsv_in = $parser->tempFile(".tsv");
 $c_vars = aidiva_vcf2tsv($in, $tsv_in);
 

@@ -66,7 +66,7 @@ while(!feof($handle_in))
 fclose($handle_in);
 if ($i_csq_hgvsp==-1) trigger_error("VCF file does not contain variant consequence annotation in CSQ INFO entry!", E_USER_ERROR);
 
-//perform annotation og intput file
+//perform annotation og input file
 $handle_in = fopen2($in, "r");
 $handle_out = fopen2($out, "w");
 while(!feof($handle_in))

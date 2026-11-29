@@ -1,8 +1,8 @@
 ##fileformat=VCFv4.1
-##fileDate=20261126
+##fileDate=20261127
 ##source=strelka2 2.9.10
-##startTime=Thu Nov 26 16:13:21 2026
-##cmdline=/opt/strelka2/bin/configureStrelkaSomaticWorkflow.py --tumor /mnt/storage5/users/ahott1a1/main/megSAP/test/data_somatic/Sample_GS110168_03/GS110168_03.cram --normal /mnt/storage5/users/ahott1a1/main/megSAP/test/data_somatic/Sample_GS110169_03/GS110169_03.cram --referenceFasta /tmp/local_ngs_data_GRCh38//GRCh38.fa --runDir /tmp/megSAP_user_ahott1a1/vc_strelka2_rHwYua/strelkaAnalysis --config /opt/strelka2/bin/configureStrelkaSomaticWorkflow.py.ini --exome --indelCandidates /mnt/storage5/users/ahott1a1/main/megSAP/test/data_somatic/out_case2/GS110168_03-GS110169_03_manta_var_smallIndels.vcf.gz
+##startTime=Fri Nov 27 16:29:12 2026
+##cmdline=/opt/strelka2/bin/configureStrelkaSomaticWorkflow.py --tumor /mnt/storage5/users/ahsturm1/megSAP/test/data_somatic/Sample_GS110168_03/GS110168_03.cram --normal /mnt/storage5/users/ahsturm1/megSAP/test/data_somatic/Sample_GS110169_03/GS110169_03.cram --referenceFasta /tmp/local_ngs_data_GRCh38//GRCh38.fa --runDir /tmp/megSAP_user_ahsturm1/vc_strelka2_hboJHS/strelkaAnalysis --config /opt/strelka2/bin/configureStrelkaSomaticWorkflow.py.ini --exome --indelCandidates /mnt/storage5/users/ahsturm1/megSAP/test/data_somatic/out_case2/GS110168_03-GS110169_03_manta_var_smallIndels.vcf.gz
 ##reference=file:///tmp/local_ngs_data_GRCh38/GRCh38.fa
 ##content=strelka somatic snv calls
 ##priorSomaticSnvRate=0.0001
@@ -2613,7 +2613,7 @@
 ##INFO=<ID=TQSS,Number=1,Type=Integer,Description="Data tier used to compute QSS">
 ##INFO=<ID=TQSS_NT,Number=1,Type=Integer,Description="Data tier used to compute QSS_NT">
 ##INFO=<ID=CANCERHOTSPOTS,Number=.,Type=String,Description="Cancerhotspots.org data. Format: GENE_SYMBOL|ENSEMBL_TRANSCRIPT|AA_POS|AA_REF|AA_ALT|TOTAL_COUNT|ALT_COUNT">
-##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence annotations from VcfAnnotateConsequence. Format: Allele|Consequence|IMPACT|SYMBOL|HGNC_ID|Feature|Feature_type|EXON|INTRON|HGVSc|HGVSp">
+##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence annotations from VcfAnnotateConsequence. Format: Allele|Consequence|IMPACT|SYMBOL|HGNC_ID|Feature|Feature_type|EXON|INTRON|HGVSc|HGVSp|FLAGS">
 ##INFO=<ID=PHYLOP,Number=1,Type=Float,Description="Annotation from hg38.phyloP100way.bw (mode max)">
 ##INFO=<ID=MES,Number=1,Type=String,Description="The MaxEntScan scores. FORMAT: A | separated list of maxentscan_ref&maxentscan_alt&transcript_name items.">
 ##INFO=<ID=MES_SWA,Number=1,Type=String,Description="The MaxEntScan SWA scores. FORMAT: A | separated list of maxentscan_ref_donor&maxentscan_alt_donor&maxentscan_donor_comp&maxentscan_ref_acceptor&maxentscan_alt_acceptor&maxentscan_acceptor_comp&transcript_name items.">
@@ -2690,4 +2690,4 @@
 ##SAMPLE=<ID=GS110168_03,Gender=n/a,ExternalSampleName=SL-ALL-1; Pat7;QA007004DQ,IsTumor=yes,IsFFPE=no,DiseaseGroup=Neoplasms,DiseaseStatus=Affected>
 ##SAMPLE=<ID=GS110169_03,Gender=n/a,ExternalSampleName=SL-FB-1; Pat7;QA007011D9,IsTumor=no,IsFFPE=no,DiseaseGroup=Neoplasms,DiseaseStatus=Affected>
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	GS110169_03	GS110168_03
-chr21	30371921	.	C	A	.	PASS	SOMATIC;QSS=216;TQSS=1;NT=ref;QSS_NT=3070;TQSS_NT=1;SGT=CC->AC;DP=225;MQ=56.78;MQ0=14;ReadPosRankSum=1.38;SNVSB=0.00;SomaticEVS=11.81;CSQ=A|missense_variant|MODERATE|KRTAP13-2|HGNC:18923|ENST00000399889.4|Transcript|1/1||c.293G>T|p.Gly98Val,A|downstream_gene_variant|MODIFIER|MIR4327|HGNC:38355|ENST00000581194.1|Transcript||||;PHYLOP=0.45;MES_SWA=0.0&0.0&0.0&6.4&9.0&6.4&ENST00000399889;CADD_SNV=14.62;REVEL=0.138;AM_MAIN=0.15;NGSD_GENE_INFO=KRTAP13-2%20(oe_syn%3D1.05%20oe_mis%3D1.09)&MIR4327;SpliceAI=A|KRTAP13-2_ENST00000399889|0.37|0.00|0.02|0.00|-9|-172|247|-457;COSMIC_CMC=KRTAP13-2|ENST00000399889.2|||COSM10028470|c.293G>T|p.G98V|98|98|1|G|V|Substitution|Substitution%20-%20Missense|SO:0001583|COSV105936570|57681|2|||||||||2.29|0.015|D||Other;MonitoringScore=4.736	DP:FDP:SDP:SUBDP:AU:CU:GU:TU	104:0:0:0:0,0:104,115:0,0:0,0	106:0:0:0:46,48:60,62:0,0:0,0
+chr21	30371921	.	C	A	.	PASS	SOMATIC;QSS=216;TQSS=1;NT=ref;QSS_NT=3070;TQSS_NT=1;SGT=CC->AC;DP=225;MQ=56.78;MQ0=14;ReadPosRankSum=1.38;SNVSB=0.00;SomaticEVS=11.81;CSQ=A|missense_variant|MODERATE|KRTAP13-2|HGNC:18923|ENST00000399889.4|Transcript|1/1||c.293G>T|p.Gly98Val|GB&GP&EC&MS,A|downstream_gene_variant|MODIFIER|MIR4327|HGNC:38355|ENST00000581194.1|Transcript|||||GB&GP&EC;PHYLOP=0.45;MES_SWA=0.0&0.0&0.0&6.4&9.0&6.4&ENST00000399889;CADD_SNV=14.62;REVEL=0.138;AM_MAIN=0.15;NGSD_GENE_INFO=KRTAP13-2%20(oe_syn%3D1.05%20oe_mis%3D1.09)&MIR4327;SpliceAI=A|KRTAP13-2_ENST00000399889|0.37|0.00|0.02|0.00|-9|-172|247|-457;COSMIC_CMC=KRTAP13-2|ENST00000399889.2|||COSM10028470|c.293G>T|p.G98V|98|98|1|G|V|Substitution|Substitution%20-%20Missense|SO:0001583|COSV105936570|57681|2|||||||||2.29|0.015|D||Other;MonitoringScore=4.736	DP:FDP:SDP:SUBDP:AU:CU:GU:TU	104:0:0:0:0,0:104,115:0,0:0,0	106:0:0:0:46,48:60,62:0,0:0,0
