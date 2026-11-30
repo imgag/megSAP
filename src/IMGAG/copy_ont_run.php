@@ -22,6 +22,7 @@ $parser->addFlag("force_basecalling", "Enforces complete (re-)basecalling of all
 $parser->addFlag("ignore_flowcell_id_check", "Ignores Errors due to mismatching flowcell IDs between NGSD and folder name (e.g. if flowcell was replaced during sequencing)");
 $parser->addString("email", "Email address which will be notified about the status of basecalling jobs", true, "");
 $parser->addFlag("basecalling_copy_pod5", "In case of basecalling: Copy pod5 files to /tmp to reduce IO/network load.");
+$parser->addFlag("basecalling_align", "In case of full basecalling: Align reads with dorado using the megSAP minimap2 options.");
 $parser->addFlag("ignore_copy_complete_check", "Ignores Errors due to missing 'IMGAG_CopyDone.txt' file in run folder.");
 
 $parser->addEnum("db", "Database to connect to.", true, db_names(), "NGSD");
@@ -142,7 +143,7 @@ function get_sample_info(&$db, $run_name)
 }
 
 //create basecall cmd
-function create_basecall_command($run_dir, $out_bam, $basecall_model, $min_qscore, $secondary_output, $queue_sample, $skipped_only, $basecalling_copy_pod5)
+function create_basecall_command($run_dir, $out_bam, $basecall_model, $min_qscore, $secondary_output, $queue_sample, $skipped_only, $basecalling_copy_pod5, $align=false, $build="GRCh38")
 {
 	$args = array();
 	$args[] = "-run_dir {$run_dir}";
@@ -154,6 +155,7 @@ function create_basecall_command($run_dir, $out_bam, $basecall_model, $min_qscor
 	if ($queue_sample) $args[] = "-queue_sample";
 	if ($skipped_only) $args[] = "-skipped_only";
 	if ($basecalling_copy_pod5) $args[] = "-copy_pod5";
+	if ($align) $args[] = "-align -build {$build}";
 	$args[] = "-rename_skip_folder";
 	$args[] = "--log ".dirname($run_dir)."/basecall_ont_run_".basename($run_dir)."_".date("YmdHis").".log";
 	
@@ -229,6 +231,10 @@ if ($parser->getLogFile()=="")
 if ($force_basecalling && !$queue_basecalling) 
 {
 	trigger_error("'-force_basecalling' requires '-queue_basecalling' to work!", E_USER_ERROR);
+}
+if ($basecalling_align && !$queue_basecalling) 
+{
+	trigger_error("'-basecalling_align' requires '-queue_basecalling' to work!", E_USER_ERROR);
 }
 
 //set ulimit
@@ -491,12 +497,12 @@ foreach ($sample_info as $sample => $info)
 			$parser->exec("chmod", "-R 775 {$out_dir}");
 			$parser->exec("chgrp", "-R f_ad_bi_l_medgen_access_storages {$out_dir}", true, false);
 		}
-		$out_bam = "{$out_dir}{$sample}.mod.unmapped.bam";
+		$out_bam = "{$out_dir}{$sample}.mod.".($basecalling_align ? "dorado-aligned" : "unmapped").".bam";
 		if (file_exists($out_bam)) trigger_error("Output BAM file '{$out_bam}' already exists, aborting.", E_USER_ERROR);
 		
 
 		//queue full re-basecalling
-		$basecalling_cmd = create_basecall_command($run_dir, $out_bam, $basecall_model, $min_qscore, end($subdirs)."/bam_pass/", $queue_sample, false, $basecalling_copy_pod5);
+		$basecalling_cmd = create_basecall_command($run_dir, $out_bam, $basecall_model, $min_qscore, end($subdirs)."/bam_pass/", $queue_sample, false, $basecalling_copy_pod5, $basecalling_align, $build);
 		$parser->log("Basecalling command:\t".$basecalling_cmd);
 
 		$job_name = "megSAP_basecalling_".basename($run_dir);

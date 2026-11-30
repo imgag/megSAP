@@ -15,6 +15,7 @@ $parser->addOutfile("out",  "Output file in BAM format (sorted).", false);
 $parser->addString("sample", "Sample name to use in BAM header. If unset the basename of the 'out' file is used.", true, "");
 $parser->addInfileArray("in_fastq",  "Input file(s) in FASTQ format.", true);
 $parser->addInfileArray("in_bam", "Input BAM file(s), with modified bases information (MM ML tags).", true);
+$parser->addInfileArray("in_aligned_bam", "Input BAM file(s) aligned by 'basecall_ont_run -align' (*.mod.dorado-aligned.bam). Alignment is kept, only read group, sorting, QC and output format are handled.", true);
 $parser->addInfile("system",  "Processing system INI file (automatically determined from NGSD if 'sample' or 'out' is a valid processed sample name).", true);
 $parser->addOutfile("local_bam", "Filename the local BAM file is written to. It can be used to speed up variant calling etc. Not created if unset.", true);
 $parser->addFlag("bam_output", "Output is BAM instead of CRAM.");
@@ -23,9 +24,12 @@ $parser->addFlag("softclip_supplements", "Use soft clipping for supplementary al
 $parser->addFlag("no_qc", "Do not perform QC.");
 extract($parser->parse($argv));
 
-if ((is_null($in_fastq) && is_null($in_bam)) || (!is_null($in_fastq) && (count($in_fastq) > 0) && !is_null($in_bam) && (count($in_bam) > 0)))
+$bam_input = !is_null($in_bam) && (count($in_bam) > 0);
+$aligned_input = !is_null($in_aligned_bam) && (count($in_aligned_bam) > 0);
+$fastq_input = !is_null($in_fastq) && (count($in_fastq) > 0);
+if (((int)$bam_input + (int)$aligned_input + (int)$fastq_input) != 1)
 {
-	trigger_error("Please specify either 'in_fastq' or 'in_bam'!", E_USER_ERROR);
+	trigger_error("Please specify exactly one of 'in_fastq', 'in_bam' or 'in_aligned_bam'!", E_USER_ERROR);
 }
 
 //init vars
@@ -66,13 +70,14 @@ if(db_is_enabled("NGSD"))
 // FASTQ input:
 // zcat <input fastqs>                        | minimap | samtools sort
 
-$bam_input = !is_null($in_bam) && (count($in_bam) > 0);
+//input BAMs used for read group description and read count check
+$input_bams = $bam_input ? $in_bam : ($aligned_input ? $in_aligned_bam : []);
 
-if ($bam_input)
+if (count($input_bams) > 0)
 {
 	//get read group description (base calling) from input bams
 	$rg_description = array();
-	foreach ($in_bam as $bam_file) 
+	foreach ($input_bams as $bam_file) 
 	{
 		$tmp = get_read_group_description($bam_file);
 		$rg_description = array_merge($rg_description, $tmp);	
@@ -87,26 +92,39 @@ if ($bam_input)
 	}
 }
 
-$minimap_options = [
-	"-a",
-	"--MD",
-	"-x ".($platform=="PacBio" ? "map-hifi" : "lr:hq"),
-	"--eqx",
-	"-t {$threads}",
-	"-R '@RG\\t" . implode("\\t", $group_props) . "'",
-	$genome_fasta
-];
+$minimap_options = array_merge(
+	["-a", "--MD"],
+	minimap2_alignment_options($platform, $softclip_supplements),
+	["-t {$threads}", "-R '@RG\\t" . implode("\\t", $group_props) . "'", $genome_fasta]
+);
 //include methylation
 if ($bam_input) $minimap_options[] = "-y";
 
-//soft-clip supplement alignments
-if ($softclip_supplements) $minimap_options[] = "-Y";
-
 $pipeline = [];
 
+if ($aligned_input)
+{
+	if ($platform!="ONT") trigger_error("Pre-aligned BAM input is only supported for ONT!", E_USER_ERROR);
+	foreach ($in_aligned_bam as $file)
+	{
+		check_genome_build($file, $sys['build']);
+		if (!dorado_alignment_matches($file, $softclip_supplements)) trigger_error("BAM '{$file}' was not aligned by 'dorado basecaller' with megSAP minimap2 options!", E_USER_ERROR);
+	}
+
+	//replace dorado read groups by sample read group
+	list($header) = $parser->execApptainer("samtools", "samtools view", "-H {$in_aligned_bam[0]}", [$in_aligned_bam[0]], [], false, false);
+	$header = array_filter($header, fn($line) => !starts_with($line, "@RG\t") && trim($line)!="");
+	$header[] = "@RG\t".implode("\t", $group_props);
+	$tmp_header = $parser->tempFile(".header.sam");
+	file_put_contents($tmp_header, implode("\n", $header)."\n");
+
+	//'samtools cat -h' would keep the input read groups
+	$pipeline[] = ["", $parser->execApptainer("samtools", "samtools cat", implode(" ", $in_aligned_bam), $in_aligned_bam, [], true)];
+	$pipeline[] = ["", $parser->execApptainer("samtools", "samtools reheader", "{$tmp_header} -", [$tmp_header], [], true)];
+	$pipeline[] = ["", $parser->execApptainer("samtools", "samtools addreplacerg", "-m overwrite_all -R {$sample} -u -", [], [], true)];
+}
 //start from BAM input if available
-$tmp_fastq = $parser->tempFile(".fastq.gz");
-if ($bam_input)
+elseif ($bam_input)
 {
 	//bam mode: convert bam with samtools fastq
 	$met_tag = "";
@@ -153,11 +171,11 @@ $parser->execPipeline($pipeline, "mapping");
 $parser->indexBam($bam_current, $threads);
 
 //check for missing reads
-if ($bam_input)
+if (count($input_bams) > 0)
 {
 	//get read count of input BAMs
 	$rc_input_bam = 0;
-	foreach ($in_bam as $bam_file) 
+	foreach ($input_bams as $bam_file) 
 	{
 		$rc_input_bam += get_read_count($bam_file, max(8, $threads), array("-F", "2304"), $sys['build']);
 	}

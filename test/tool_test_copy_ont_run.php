@@ -117,6 +117,23 @@ foreach ($logs as $line)
 }
 exec2("mv ".output_folder()."/21073LRa277_01234/TEST_Sample_21073LRa277_01 ".output_folder()."/TEST_Sample_21073LRa277_01_test7");
 
+//test 7b: queue full basecalling with dorado alignment
+//test DB: qsub command is only printed to stdout
+$stdout = check_exec("php ".src_folder()."/IMGAG/{$name}.php -run_dir ".output_folder()."/21073LRa277_01234 -db NGSD_TEST -threads 4 -basecall_model sup -queue_basecalling -basecalling_align --log ".output_folder()."{$name}_7b.log");
+$qsub_lines = array_values(array_filter($stdout, fn($line) => str_contains($line, "src/Tools/basecall_ont_run.php")));
+check(count($qsub_lines), 1);
+$line = $qsub_lines[0] ?? "";
+check(str_contains($line, "Sample_21073LRa277_01/21073LRa277_01.mod.dorado-aligned.bam"), TRUE);
+check(str_contains($line, ".mod.unmapped.bam"), FALSE);
+check(str_contains($line, "-align -build GRCh38"), TRUE);
+check(str_contains($line, "-skipped_only"), FALSE);
+exec2("mv ".output_folder()."/21073LRa277_01234/TEST_Sample_21073LRa277_01 ".output_folder()."/TEST_Sample_21073LRa277_01_test7b");
+
+//test 7c: dorado alignment without queued basecalling -> fail
+list($stdout, $stderr, $exit_code) = exec2("php ".src_folder()."/IMGAG/{$name}.php -run_dir ".output_folder()."/21073LRa277_01234 -db NGSD_TEST -threads 4 -basecall_model sup -basecalling_align --log ".output_folder()."{$name}_7c.log", false);
+check(($exit_code == 0), FALSE);
+check(str_contains(implode("", $stderr), "'-basecalling_align' requires '-queue_basecalling' to work!"), TRUE);
+
 // remove pod5s from pod_skip and rename bam folder back
 exec2("rm ".output_folder()."/21073LRa277_01234/20000101_1200_3D_PAW01234_abcdef12/pod5_skip/trash.pod5");
 exec2("mv ".output_folder()."/21073LRa277_01234/20000101_1200_3D_PAW01234_abcdef12/bam_pass_hac ".output_folder()."/21073LRa277_01234/20000101_1200_3D_PAW01234_abcdef12/bam_pass");

@@ -1906,6 +1906,10 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 						$builds[] = $build;
 					}
 				}
+				else if ($split_line[1] == "ID:basecaller" && preg_match('/"--reference" "([^"]+)"/', $line, $matches)) //dorado
+				{
+					$builds[] = basename2($matches[1]);
+				}
 				else if	($split_line[1] == "ID: DRAGEN SW build") //DRAGEN on NovaSeqX+: Genome has to be stripped from the command line
 				{
 					$build = "";
@@ -2429,6 +2433,25 @@ function get_basecall_model($bam_file)
 	}
 	return $basecall_model[0];
 
+}
+
+//minimap2 options affecting the alignment (shared by minimap2 and dorado)
+function minimap2_alignment_options($platform, $softclip_supplements=true)
+{
+	$options = ["-x ".($platform=="PacBio" ? "map-hifi" : "lr:hq"), "--eqx"];
+	if ($softclip_supplements) $options[] = "-Y";
+	return $options;
+}
+
+//checks if a BAM was aligned by 'dorado basecaller' with megSAP options
+function dorado_alignment_matches($bam_file, $softclip_supplements=true)
+{
+	list($header) = execApptainer("samtools", "samtools view", "-H {$bam_file}", [$bam_file], [], false, false);
+	$pg_lines = preg_grep('/^@PG\t.*\tPN:dorado(\t|$)/', $header);
+	//'dorado aligner' does not record its options
+	if (count(preg_grep('/^@PG\tID:aligner/', $pg_lines))!=1) return false;
+	$mm2_opts = implode(" ", minimap2_alignment_options("ONT", $softclip_supplements));
+	return count(preg_grep('/^@PG\tID:basecaller\t.*"--mm2-opts" "'.preg_quote($mm2_opts, '/').'"/', $pg_lines))==1;
 }
 
 //returns the project path. Returns -1 if the project does not exist in NGSD. Returns -2 if the project is marked as archived in NGSD.

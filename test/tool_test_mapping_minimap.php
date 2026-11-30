@@ -28,6 +28,30 @@ check_exec("php ".src_folder()."/Tools/{$name}.php -in_bam {$in2_file} -system {
 check_exec(execApptainer("samtools", "samtools view", "-T ".genome_fasta("GRCh38")." -h -b {$out_file3} -o {$out_file3_bam}", [$out_file3, genome_fasta("GRCh38")], [dirname($out_file3_bam)], true));
 check_file($out_file3_bam, data_folder().$name."_out3.bam");
 
+//pre-aligned dorado BAM input
+$in3_file = data_folder().$name."_in2.mod.dorado-aligned.bam";
+$out_file4 = output_folder().$name."_out4.bam";
+check_exec("php ".src_folder()."/Tools/{$name}.php -in_aligned_bam {$in3_file} -system {$in1_system} -out {$out_file4} --log ".output_folder().$name."_out4.log -threads 1 -bam_output -softclip_supplements");
+check_file($out_file4, data_folder().$name."_out4.bam");
+list($header) = execApptainer("samtools", "samtools view", "-H {$out_file4}", [$out_file4]);
+check(count(preg_grep("/^@RG\t/", $header)), 1);
+check(get_bam_sample_id($out_file4), $name."_out4");
+
+//pre-aligned dorado BAM input with different minimap2 options (no -Y)
+$out_file5 = output_folder().$name."_out5.bam";
+exec("php ".src_folder()."/Tools/{$name}.php -in_aligned_bam {$in3_file} -system {$in1_system} -out {$out_file5} --log ".output_folder().$name."_out5.log -threads 1 -bam_output 2>&1", $output, $return);
+check($return!=0, true);
+check(str_contains(implode("\n", $output), "was not aligned by 'dorado basecaller' with megSAP minimap2 options"), true);
+
+//dorado BAM re-mapped with minimap2 (analyze_longread -no_dorado_alignment)
+$out_file6 = output_folder().$name."_out6.bam";
+check_exec("php ".src_folder()."/Tools/{$name}.php -in_bam {$in3_file} -system {$in1_system} -out {$out_file6} --log ".output_folder().$name."_out6.log -threads 1 -bam_output -softclip_supplements");
+list($header) = execApptainer("samtools", "samtools view", "-H {$out_file6}", [$out_file6]);
+check(count(preg_grep("/^@PG\tID:minimap2\t/", $header)), 1);
+check(count(preg_grep("/^@RG\t/", $header)), 1);
+check(get_bam_sample_id($out_file6), $name."_out6");
+check(get_read_count($out_file6, 1, ["-F", "2304"], "GRCh38"), get_read_count($in3_file, 1, ["-F", "2304"], "GRCh38"));
+
 
 end_test();
 

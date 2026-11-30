@@ -20,6 +20,7 @@ $parser->addFlag("no_sync", "Skip syncing annotation databases and genomes to th
 $parser->addFlag("no_gender_check", "Skip gender check (done between mapping and variant calling).");
 $parser->addFlag("skip_wgs_check", "Skip the similarity check with a related short-read WGS sample.");
 $parser->addFlag("bam_output", "Output file format for mapping is BAM instead of CRAM.");
+$parser->addFlag("no_dorado_alignment", "Re-map BAMs pre-aligned by dorado with minimap2 instead of using their alignment.");
 $parser->addFlag("gpu", "Use GPU supported tools where possible (currently DeepVariant and Clair3 in step 'vc').");
 $parser->addFloat("min_af", "Minimum VAF cutoff used for variant calling (DeepVariant 'min-alternate-fraction' parameter).", true, 0.1);
 $parser->addFloat("min_bq", "Minimum base quality used for variant calling (DeepVariant 'min-base-quality' parameter).", true, 10);
@@ -174,18 +175,25 @@ if (in_array("cn", $steps) && !$check_chrs && !$test)
 if (in_array("ma", $steps))
 {
 	//determine input FASTQ and BAM files
+	$aligned_pattern = "{$sample_name}_??.mod.dorado-aligned.bam";
+	$aligned_bam_files = glob("{$folder}/{$aligned_pattern}");
 	$unmapped_pattern = "{$sample_name}_??.mod.unmapped.bam";
 	$unmapped_bam_files = glob("{$folder}/{$unmapped_pattern}");
 	$old_bam_files = array_merge(glob("{$folder}/{$sample_name}_??.bam"), glob("{$folder}/{$sample_name}_??.cram"));
 	$fastq_pattern = "{$sample_name}_??*.fastq.gz";
 	$fastq_files = glob("{$folder}/{$fastq_pattern}");
 	// preference:
-	// 1. mod unmapped bam
-	// 2. regular bam/cram
-	// 3. fastq	
-	if ((count($unmapped_bam_files) === 0) && (count($old_bam_files) === 0) && (count($fastq_files) === 0))
+	// 1. dorado-aligned bam
+	// 2. mod unmapped bam
+	// 3. regular bam/cram
+	// 4. fastq	
+	if ((count($aligned_bam_files) === 0) && (count($unmapped_bam_files) === 0) && (count($old_bam_files) === 0) && (count($fastq_files) === 0))
 	{
-		trigger_error("Found no input read files in BAM or FASTQ format!\nExpected file names are: unmapped BAM '{$unmapped_pattern}', mapped bam '{$sample_name}_??.[bam|cram]' or FASTQs '{$fastq_pattern}'", E_USER_ERROR);
+		trigger_error("Found no input read files in BAM or FASTQ format!\nExpected file names are: dorado-aligned BAM '{$aligned_pattern}', unmapped BAM '{$unmapped_pattern}', mapped bam '{$sample_name}_??.[bam|cram]' or FASTQs '{$fastq_pattern}'", E_USER_ERROR);
+	}
+	if ((count($aligned_bam_files) > 0) && (count($unmapped_bam_files) > 0))
+	{
+		trigger_error("Found both dorado-aligned BAM(s) and unmapped BAM(s) - cannot decide which to use!", E_USER_ERROR);
 	}
 	
 	// run mapping
@@ -208,7 +216,11 @@ if (in_array("ma", $steps))
 		$mapping_minimap_options[] = "-local_bam {$local_bam}";
 		$used_bam_or_cram = $local_bam;
 	}
-	if (count($unmapped_bam_files) > 0)
+	if (count($aligned_bam_files) > 0)
+	{
+		$mapping_minimap_options[] = ($no_dorado_alignment ? "-in_bam " : "-in_aligned_bam ") . implode(" ", $aligned_bam_files);
+	}
+	elseif (count($unmapped_bam_files) > 0)
 	{
 		$mapping_minimap_options[] = "-in_bam " . implode(" ", $unmapped_bam_files);	
 	}
@@ -299,13 +311,15 @@ if (in_array("ma", $steps))
 		if(!$preserve_fastqs)
 		{
 			//get read count of input files
-			if (count($unmapped_bam_files) > 0)
+			$input_bam_files = array_merge($aligned_bam_files, $unmapped_bam_files);
+			if (count($input_bam_files) > 0)
 			{
 				//check read counts of bams
 				$rc_unmapped = 0;
-				foreach ($unmapped_bam_files as $unmapped_bam_file) 
+				foreach ($input_bam_files as $unmapped_bam_file) 
 				{
-					$read_count = get_read_count($unmapped_bam_file, max(8, $threads), array(), $sys['build']);
+					//skip secondary/supplementary alignments of dorado-aligned BAMs
+					$read_count = get_read_count($unmapped_bam_file, max(8, $threads), array("-F", "2304"), $sys['build']);
 					trigger_error("Unmapped BAM file read counts (".$unmapped_bam_file."): ".$read_count, E_USER_NOTICE);
 					$rc_unmapped += $read_count;
 				}
@@ -319,7 +333,7 @@ if (in_array("ma", $steps))
 					// remove unmapped BAM(s)
 					if ($rc_mapped_bam == $rc_unmapped) trigger_error("Read count of mapped and unmapped BAM(s) match. Deleting unmapped BAM(s)...", E_USER_NOTICE);
 					if ($rel_diff < 0.0001) trigger_error("Read count of mapped and unmapped BAM(s) in allowed tolerance (<0.01%) (".($rel_diff*100)."%). Deleting unmapped BAM(s)...", E_USER_NOTICE);
-					foreach ($unmapped_bam_files as $unmapped_bam_file) 
+					foreach ($input_bam_files as $unmapped_bam_file) 
 					{
 						unlink($unmapped_bam_file);
 						trigger_error("Unmapped BAM file removed!", E_USER_NOTICE);

@@ -22,6 +22,8 @@ $parser->addString("secondary_output", "Folder to store a (additional) copy of t
 $parser->addFlag("rename_skip_folder", "Rename the 'pod5_skip' folder(s) after basecalling.");
 $parser->addFlag("emit_moves", "Write the move table to the 'mv' tag of the output BAM (see https://software-docs.nanoporetech.com/dorado/latest/basecaller/move_table/)");
 $parser->addInfile("benchmark_file",  "Dorado benchmark file to skip on-the-fly benchmarking", true);
+$parser->addFlag("align", "Align reads with dorado using the megSAP minimap2 options (output should be named '*.mod.dorado-aligned.bam').");
+$parser->addString("build", "The genome build to use for alignment.", true, "GRCh38");
 $parser->addEnum("db",  "Database to connect to.", true, db_names(), "NGSD");
 
 extract($parser->parse($argv));
@@ -65,6 +67,17 @@ else
 //set flags:
 ($emit_moves)?$emit_moves="--emit-moves":$emit_moves="";
 ($benchmark_file)?$benchmark_file_str = "--batchsize-benchmarks-file {$benchmark_file} ":$benchmark_file_str="";
+
+//alignment
+$align_str = "";
+$genome = "";
+if ($align)
+{
+	//on-device BAMs are unaligned and cannot be merged with aligned BAMs
+	if ($skipped_only) trigger_error("Alignment is not supported in combination with '-skipped_only'!", E_USER_ERROR);
+	$genome = genome_fasta($build);
+	$align_str = "--reference {$genome} --mm2-opts \"".implode(" ", minimap2_alignment_options("ONT"))."\"";
+}
 
 
 //set ulimit
@@ -151,7 +164,7 @@ if ($file_based_calling)
 	foreach ($pod5_files as $pod5_file)
 	{
 		$tmp_bam = $parser->tempFile(basename2($pod5_file).".mod.unmapped.bam");
-		$parser->execApptainer("dorado", "dorado", "basecaller --models-directory {$dorado_model_path} {$basecall_model} {$pod5_file} {$emit_moves} {$benchmark_file_str} --min-qscore {$min_qscore} > {$tmp_bam}", [$dorado_model_path, $pod5_file, $benchmark_file], [dirname($tmp_bam)], false, true, true, true, true);
+		$parser->execApptainer("dorado", "dorado", "basecaller --models-directory {$dorado_model_path} {$basecall_model} {$pod5_file} {$emit_moves} {$benchmark_file_str} --min-qscore {$min_qscore} {$align_str} > {$tmp_bam}", [$dorado_model_path, $pod5_file, $benchmark_file, $genome], [dirname($tmp_bam)], false, true, true, true, true);
 		$bams_to_merge[] = $tmp_bam;
 	}
 }
@@ -160,7 +173,7 @@ else
 	foreach ($pod5_location as $folder)
 	{
 		$tmp_bam = $parser->tempFile(".mod.unmapped.bam");
-		$parser->execApptainer("dorado", "dorado", "basecaller --models-directory {$dorado_model_path} -r {$basecall_model} {$folder} {$emit_moves} {$benchmark_file_str} --min-qscore {$min_qscore} > {$tmp_bam}", [$dorado_model_path, $folder, $benchmark_file], [dirname($tmp_bam)], false, true, true, true, true);
+		$parser->execApptainer("dorado", "dorado", "basecaller --models-directory {$dorado_model_path} -r {$basecall_model} {$folder} {$emit_moves} {$benchmark_file_str} --min-qscore {$min_qscore} {$align_str} > {$tmp_bam}", [$dorado_model_path, $folder, $benchmark_file, $genome], [dirname($tmp_bam)], false, true, true, true, true);
 		$bams_to_merge[] = $tmp_bam;
 	}
 }
