@@ -340,7 +340,7 @@ if($somatic && file_exists($cosmic_cmc))
 }
 
 //annotate cancer hotspots
-if($somatic && file_exists(get_path("data_folder")."/dbs/cancerhotspots/cancerhotspots_snv.tsv") )
+if($somatic)
 {
 	$temp_annfile = temp_file(".vcf","cosmic_cmc_an_");
 	$parser->execTool("Tools/an_somatic_cancerhotspots.php", "-in $tmp_low_conf_ann -out $temp_annfile");
