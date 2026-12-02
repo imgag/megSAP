@@ -707,6 +707,7 @@ exec("{$grz_cli} encrypt --submission-dir {$folder} --config-file {$config} > {$
 if ($exit_code!=0)
 {
 	print_r($output);
+	print_r($stderr);
 	trigger_error("grz-cli encrypt failed!\nSTDOUT:\n".implode("\n", file($stdout, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES))."\nSTDERR:\n".implode("\n", file($stderr, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES)), E_USER_ERROR);
 }
 
@@ -723,6 +724,7 @@ exec("{$grz_cli} upload --submission-dir {$folder} --config-file {$config} > {$s
 if ($exit_code!=0)
 {
 	print_r($output);
+	print_r($stderr);
 	trigger_error("grz-cli upload failed!\nSTDOUT:\n".implode("\n", file($stdout, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES))."\nSTDERR:\n".implode("\n", file($stderr, FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES)), E_USER_ERROR);
 }
 
