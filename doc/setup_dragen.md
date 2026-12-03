@@ -4,7 +4,7 @@ The megSAP pipeline also supports mapping using the Illumina DRAGEN server. This
 
 (For general setup instructions of DRAGEN use the [Illumina DRAGEN documentation](https://emea.support.illumina.com/sequencing/sequencing_software/dragen-bio-it-platform.html))
 
-**Note:** Currently on DRAGEN 4.3 is supported. Support for DRAGEN 4.4 is coming soon.
+**Note:** Currently only DRAGEN 4.4 is supported.
 
 ### Required software
 
@@ -31,7 +31,7 @@ After the required software is installed, some parameters in the megSAP `setting
 
 * `dragen_genome` - Path to the DRAGEN genome reference hash tables to use for the analysis. Should also be located on `/staging/`.
 
-To create the hash tables in the folder `/staging/genomes/GRCh38/dragen/`, copy the GRCh38 reference genome to `/staging/genomes/GRCh38/GRCh38.fa` and run the following command (adjust DRAGEN version as needed):
+To create the hash tables in the folder `/staging/genomes/GRCh38/dragen/`, copy the megSAP GRCh38 reference genome to `/staging/genomes/GRCh38/GRCh38.fa` and run the following command (adjust DRAGEN version as needed):
 ```
 mkdir -p /staging/genomes/GRCh38/dragen44/
 /opt/dragen/4.4.6/bin/dragen --build-hash-table true --ht-reference /staging/genomes/GRCh38/GRCh38.fa --output-dir /staging/genomes/GRCh38/dragen44/ --enable-cnv true --ht-num-threads 40 --ht-build-hla-hashtable true --ht-build-rna-hashtable true

@@ -9,12 +9,12 @@ This can only be done via [BaseSpace](https://basespace.illumina.com)
 - upload GRCh38.fasta file use full suffix ".fasta" so the software finds the file
 - open `Reference Builder v4.4.6002` in Apps 
 - select the created project as output
-- enter a output filename prefix `GRCh38IMGAG`, as `GRCh38` will lead to a crash of the app.
+- enter output filename prefix `GRCh38IMGAG` (using `GRCh38` will lead to a crash of the app).
 - enter organization and species (no spaces or umlauts in the text)
 - give a link/description for the source of the *.fa file
 - set `Mask BED File` to `hg38`
 - check the boxes for RNA, CNV and HLA
-(- GTF Annotation and Methylation was left empty/unchecked)
+(- GTF Annotation and Methylation can be left empty/unchecked)
 - run application
 
 ### Rename custom genome
@@ -36,7 +36,6 @@ tar -czf GRCh38.tar.gz DRAGEN genome.fa genome.json
 
 - In the upload dialog set the file type to `BedFile`(not `bed`), otherwise it will not be found in the sample sheet
 - If you want to use padding during analysis you have to add it to this file since you cannot define it in the Dragen analysis on the device
-
 
 ## Re-analyse samples
 

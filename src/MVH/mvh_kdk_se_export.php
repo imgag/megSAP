@@ -96,7 +96,7 @@ function json_patient($cm_data, $se_data)
 	$output = [
 			"id" => $patient_id,
 			"gender" => [ "code" => convert_gender(xml_str($se_data->gender))],
-			"birthDate" => xml_str($se_data->birthdate),
+			"birthDate" => substr(xml_str($se_data->birthdate),0,7),
 			"healthInsurance" => [
 				"type" => [
 					"code"=> convert_coverage($cm_data->coveragetype)
@@ -446,9 +446,6 @@ function json_care_plan_2($se_data, $se_data_rep) //'carePlan' is misleading. Th
 		"id" => "ID_THERAPY_{$num}",
 		"patient" => json_patient_ref(),
 		"issuedOn" => xml_str($se_data->klin_datum_fallkonferenz),
-		"boardType" => [
-			"code"=>"therapy-board"
-			],
 		"category" => [
 			"code" => convert_therapy_category($therapy_type),
 			],
@@ -539,6 +536,9 @@ function json_care_plan_2($se_data, $se_data_rep) //'carePlan' is misleading. Th
 			"id"=>"ID_CARE_PLAN_2",
 			"patient" => json_patient_ref(),
 			"issuedOn" => xml_str($se_data->klin_datum_fallkonferenz),
+			"boardType" => [
+				"code"=>"therapy-board"
+				],
 			"therapyRecommendations" => $therapy_recoms,
 			"studyEnrollmentRecommendations" => $study_recoms,
 			];
@@ -690,7 +690,7 @@ function json_results($se_data, $se_data_rep, $info)
 			foreach($genes as $gene => $hgnc_id)
 			{
 				if (!isset($var_data['genes'])) $var_data['genes'] = [];
-				$var_data['genes'][] = ['code'=>$hgnc_id, 'disply'=>$gene];
+				$var_data['genes'][] = ['code'=>$hgnc_id, 'display'=>$gene];
 			}
 			
 			//acmgClass
@@ -702,7 +702,7 @@ function json_results($se_data, $se_data_rep, $info)
 			
 			//modeOfInheritance
 			$inheritance = $db_ngsd->getValue("SELECT inheritance FROM report_configuration_variant WHERE report_configuration_id='{$rc_id}' AND variant_id='{$var_id}'");
-			$var_data['inheritance'] = ['code' => convert_inheritance($inheritance)];
+			$var_data['modeOfInheritance'] = ['code' => convert_inheritance($inheritance)];
 			
 			//cDNAChange, proteinChange
 			$tmp_file = $parser->tempFile(".bed");
@@ -778,7 +778,7 @@ function json_results($se_data, $se_data_rep, $info)
 			foreach($genes as $gene => $hgnc_id)
 			{
 				if (!isset($var_data['genes'])) $var_data['genes'] = [];
-				$var_data['genes'][] = ['code'=>$hgnc_id, 'disply'=>$gene];
+				$var_data['genes'][] = ['code'=>$hgnc_id, 'display'=>$gene];
 			}
 			
 			//acmgClass
@@ -792,7 +792,7 @@ function json_results($se_data, $se_data_rep, $info)
 			
 			//modeOfInheritance
 			$inheritance = $db_ngsd->getValue("SELECT inheritance FROM report_configuration_cnv WHERE cnv_id='{$var_id}'", "");
-			$var_data['inheritance'] = ['code' => convert_inheritance($inheritance)];
+			$var_data['modeOfInheritance'] = ['code' => convert_inheritance($inheritance)];
 			
 			//add
 			if (isset($results['copyNumberVariants'])) $results['copyNumberVariants'] = [];
@@ -816,7 +816,7 @@ function json_results($se_data, $se_data_rep, $info)
 			foreach($genes as $gene => $hgnc_id)
 			{
 				if (!isset($var_data['genes'])) $var_data['genes'] = [];
-				//$var_data['genes'][] = ['code'=>$hgnc_id, 'disply'=>$gene];
+				$var_data['genes'][] = ['code'=>$hgnc_id, 'display'=>$gene];
 			}
 			
 			//acmgClass
@@ -839,7 +839,7 @@ function json_results($se_data, $se_data_rep, $info)
 			
 			//modeOfInheritance
 			$inheritance = $db_ngsd->getValue("SELECT inheritance FROM report_configuration_sv WHERE {$table}_id='{$var_id}'", "");
-			$var_data['inheritance'] = ['code' => convert_inheritance($inheritance)];
+			$var_data['modeOfInheritance'] = ['code' => convert_inheritance($inheritance)];
 			
 			//zygosity
 			$genotype = $db_ngsd->getValue("SELECT genotype FROM {$table} WHERE id='{$var_id}'");
