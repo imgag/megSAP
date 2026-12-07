@@ -34,3 +34,9 @@ wget https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_G
 rm GCA_000001405.15_GRCh38_no_alt_plus_hs38d1_analysis_set.fna.gz
 
 php $src/Install/index_genome.php -in $genome -mask
+
+
+# create custom genomes for MRJD caller
+mrjd_folder=$DATA_FOLDER/mrjd/
+mkdir -p $mrjd_folder
+php $src/Install/create_custom_genomes.php -out $mrjd_folder -target $root/data/mrjd/target_region_pad5kb.bed -build GRCh38

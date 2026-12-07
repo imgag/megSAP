@@ -650,7 +650,6 @@ if (in_array("vc", $steps))
 				else
 				{
 					$tmp5 = $tmp4;
-					//TODO add own MRJD caller
 				}
 
 				//sort and convert to VCF.GZ
@@ -683,7 +682,6 @@ if (in_array("vc", $steps))
 
 				$parser->execTool("Tools/vc_deepvariant.php", implode(" ", $args));
 
-				//TODO: add own MRJD caller
 			}
 		}
 		
@@ -869,6 +867,55 @@ if (in_array("vc", $steps))
 				}
 			}
 							
+		}
+
+		// do megSAP MRJD calling only on WES/WGS sample if no DRAGEN MRJD calling is done
+		if (($is_wes || $is_wgs) && !file_exists($dragen_output_mrjd_vcf)) 
+		{
+			//MRJD calling
+			$in_files = [];
+			$out_files = [];
+			$args = [];
+			$args[] = "-in {$used_bam_or_cram}";
+			$in_files[] = $used_bam_or_cram;
+			$tmp_mrjd = $parser->tempFile("_mrjd.vcf.gz");
+			$args[] = "-out {$tmp_mrjd}";
+
+			$target = repository_basedir()."/data/mrjd/target_region_pad5kb.bed";
+			$source = repository_basedir()."/data/mrjd/source_region_pad5kb.bed";
+			$args[] = "-target {$target}";
+			$in_files[] = $target;
+			$args[] = "-source {$source}";
+			$in_files[] = $source;
+
+			$masked_genome_folder = get_path("data_folder")."/mrjd/";
+			$args[] = "-masked_genome_folder {$masked_genome_folder}";
+			$in_files[] = $masked_genome_folder;
+
+			$args[] = "-build {$build}";
+			$args[] = "-threads {$threads}";
+			$args[] = "-keep_bam";
+
+			$mrjd_blacklist_vcf = repository_basedir()."/data/mrjd/high_af_variants.vcf.gz";
+			$args[] = "-blacklist {$mrjd_blacklist_vcf}";
+			$in_files[] = $mrjd_blacklist_vcf;
+
+			$parser->execTool("Tools/vc_mrjd.php", implode(" ", $args));
+
+			//merging with VCF
+			$tmp_merged_vcf = $parser->tempFile("_merged.vcf");
+			$parser->execApptainer("ngs-bits", "VcfAdd", "-in {$vcf} {$tmp_mrjd} -out {$tmp_merged_vcf} -filter mrjd -filter_desc Variant_is_called_by_megSAP_MRJD_caller -skip_duplicates");
+			$vcf = $tmp_merged_vcf;
+
+
+			//copy remapped cram
+			$parser->exec("mkdir", "-p {$folder}/mrjd");
+			$mrjd_cram = $folder."/mrjd/".$name."_mrjd_remapping.cram";
+			$tmp_cram = dirname($tmp_mrjd)."/".basename($tmp_mrjd, ".vcf.gz").".cram";
+			$parser->moveFile($tmp_cram, $mrjd_cram);
+			$parser->moveFile($tmp_cram.".crai", $mrjd_cram.".crai");
+
+
 		}
 
 		//sort and remove unused contig lines

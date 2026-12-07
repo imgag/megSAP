@@ -291,8 +291,8 @@ function check_file($out_file, $reference_file, $compare_header_lines = false)
 		exec("zipcmp $reference_file $out_file > $logfile 2>&1", $output, $return);
 		$passed = ($return==0 && count(file($logfile))==0);
 	}
-	//bam (diff 'samtools view' format)
-	elseif (ends_with($out_file, ".bam") && ends_with($reference_file, ".bam"))
+	//bam/cram (diff 'samtools view' format)
+	elseif ((ends_with($out_file, ".bam") && ends_with($reference_file, ".bam")) || (ends_with($out_file, ".cram") && ends_with($reference_file, ".cram")))
 	{
 		$o = temp_file("_out.sam");
 		$samtools_command = execApptainer("samtools", "samtools view", "$out_file", [$out_file], [], true);

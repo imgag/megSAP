@@ -1,5 +1,6 @@
 /*.log
 /*.sif
+/*.sif.md5
 /.idea
 /settings.ini
 /megSAP_tag.txt
@@ -12,6 +13,7 @@
 /data/genomes/GRCh38.dict
 /data/misc/human_hemoglobin_tx.fa
 /data/tools/ngsbits_settings.ini
+/data/mrjd/*_GRCh38.fa*
 
 /test/data_amplicon/*.fastq.gz
 /test/data_amplicon/*.cram
@@ -53,6 +55,7 @@
 /test/data_chrx/*.vcf
 /test/data_chrx/*.json
 /test/data_chrx/dragen
+/test/data_chrx/mrjd
 
 /test/data_trio/*.GSvar.gz
 /test/data_trio/*.log
