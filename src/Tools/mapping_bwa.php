@@ -9,16 +9,27 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../Common/all.php");
 error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 
 // parse command line arguments
-$parser = new ToolBase("mapping_bwa", "Maps paired-end reads to a reference genome using bwa.");
+$parser = new ToolBase("mapping_bwa", "Maps paired-end reads to a reference genome using minibwa.");
 $parser->addInfile("in1",  "Input file in FASTQ format. Forward read.", false);
 $parser->addInfile("in2",  "Input file in FASTQ format. Reverse read.", false);
 $parser->addOutfile("out",  "Output file in BAM format (sorted).", false);
 //optional
-$parser->addString("build", "The genome build to use. The genome must be indexed for BWA!", true, "GRCh38");
+$parser->addString("build", "The genome build to use. The genome must be indexed for minibwa!", true, "GRCh38");
 $parser->addString("sample", "Sample name to use in BAM header. If unset the basename of the 'out' file is used.", true, "");
 $parser->addInt("threads", "Maximum number of threads used.", true, 2);
 $parser->addFlag("dedup", "Mark duplicates after alignment.");
 extract($parser->parse($argv));
+
+//check the indexes of the reference actually selected by genome_fasta
+$genome = genome_fasta($build);
+foreach ([".l2b", ".mbw"] as $suffix)
+{
+	$index = $genome.$suffix;
+	if (!is_file($index) || !is_readable($index) || filesize($index)==0)
+	{
+		trigger_error("Missing, unreadable or empty minibwa index '{$index}'. Index the selected FASTA '{$genome}' using src/Install/index_genome.php, with the same --conf file as mapping.", E_USER_ERROR);
+	}
+}
 
 //remove out file if existing
 if(file_exists($out)) unlink($out);
@@ -42,20 +53,15 @@ if(db_is_enabled("NGSD"))
 	}
 }
 
-//set input files for bwa-mem2 container
-$genome = genome_fasta($build);
-
+//set input files for minibwa container, including the index directory
 $in_files = [$in1, $in2, $genome];
 
-//mapping with bwa
+//mapping with minibwa; preserve MD tags and soft clipping of supplementary alignments
 $pipeline = array();
-$bwa_params = "mem $genome -K 100000000 -Y -R '@RG\\t".implode("\\t", $group_props)."' -t $threads -v 2";
+$minibwa_params = "map ".escapeshellarg($genome)." -K 100000000 -Y -b MD -R ".escapeshellarg("@RG\\t".implode("\\t", $group_props))." -t $threads";
+$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", "$minibwa_params ".escapeshellarg($in1)." ".escapeshellarg($in2), $in_files, [], true)];
 
-//select the correct binary
-$suffix = trim(get_path("bwa_mem2_suffix", false));
-$pipeline[] = ["", $parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", "$bwa_params $in1 $in2", $in_files, [], true)];
-
-//duplicate removal with samblaster
+//duplicate marking with samblaster
 if ($dedup)
 {
 	$pipeline[] = ["", $parser->execApptainer("samblaster", "samblaster", "", [], [], true)];
@@ -65,7 +71,7 @@ if ($dedup)
 $tmp_unsorted = $parser->tempFile("_unsorted.bam");
 $pipeline[] = ["", $parser->execApptainer("samtools", "samtools", "view -Sb - > $tmp_unsorted", [], [], true)];
 
-//execute (BWA -> samblaster -> BAM conversion)
+//execute (minibwa -> optional samblaster -> BAM conversion)
 $parser->execPipeline($pipeline, "mapping");
 $parser->sortBam($tmp_unsorted, $out, $threads, $build);
 $parser->indexBam($out, $threads);

@@ -1877,10 +1877,10 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 						$builds[] = $build;
 					}
 				}
-				else if ($split_line[1] == "ID:minimap2")
+				else if ($split_line[1] == "ID:minimap2" || $split_line[1] == "ID:minibwa")
 				{
 					$build = "";
-					// parse genome build from minimap2 command line
+					// parse genome build from minimap2/minibwa command line (options can precede the reference)
 					foreach($split_line as $column)
 					{
 						if (starts_with($column, "CL:"))

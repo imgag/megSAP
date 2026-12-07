@@ -39,6 +39,7 @@ container_interop = v1.9.0-20260907
 container_longphase = v2.0.1-20260223
 container_manta = v1.6.0-20260123
 container_methylartist = v1.5.3-20260421
+container_minibwa = r429-20261207
 container_minimap2 = v2.30-20251119
 container_modkit = v0.6.4-20260611
 container_msisensor-pro = v1.3.0-20251125
