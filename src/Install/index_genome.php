@@ -35,15 +35,8 @@ if ($mask || ($additional_masking_region != ""))
 }
 
 //BWA index
-if (get_path("use_bwa1"))
-{
-	$parser->execApptainer("bwa", "bwa index", "-a bwtsw {$in}", [$in]);
-}
-else
-{
-	$suffix = trim(get_path("bwa_mem2_suffix", false));
-	$parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", " index {$in}", [$in]);
-}
+$suffix = trim(get_path("bwa_mem2_suffix", false));
+$parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", " index {$in}", [$in]);
 
 //samtools FAI file
 $parser->execApptainer("samtools", "samtools", "faidx {$in}", [$in]);
