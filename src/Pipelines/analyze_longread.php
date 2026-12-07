@@ -27,6 +27,7 @@ $parser->addFloat("min_mq", "Minimum mapping quality used for variant calling (D
 $parser->addFlag("test", "Run pipeline in test mode (e.g. use hard-coded cohort for methylation analysis)");
 $parser->addFlag("no_splice", "Skip SpliceAI scoring of variants that are not precalculated.");
 $parser->addEnum("gender", "Gender of the sample. If unset, use gender from NGSD.", true, ["female", "male", "n/a", ""], "");
+$parser->addFlag("statistical_phasing", "Join the read-based phase blocks by statistical phasing in step 'ph' (SHAPEIT4 with a reference panel, joined blocks are split where the gap is at least 0.1 cM). Requires 'phasing_shapeit_panel' and 'phasing_shapeit_map' in the settings.");
 extract($parser->parse($argv));
 
 //start time
@@ -824,6 +825,21 @@ if (in_array("ph", $steps))
 		$args[] = "--mod-file {$vcf_modcall}";
 	}
 	$parser->execApptainer("longphase", "longphase", implode(" ", $args), [$folder, $genome], [$folder]);
+
+	//optional: orient and join the read-based phase blocks (SNVs and SVs) by statistical phasing (SHAPEIT4). Joins across gaps of at least 0.1 cM are mostly wrong and are split.
+	if ($statistical_phasing)
+	{
+		$stat_tmp = $parser->tempFile("_stat.vcf");
+		$args = ["-in {$phased_tmp}", "-out {$stat_tmp}", "-threads {$threads}", "-max_cm 0.1"];
+		if (file_exists($sv_vcf_file))
+		{
+			$stat_sv_tmp = $parser->tempFile("_stat_SV.vcf");
+			$args[] = "-sv_in {$phased_sv_tmp} -sv_out {$stat_sv_tmp}";
+			$phased_sv_tmp = $stat_sv_tmp;
+		}
+		$parser->execTool("Tools/phasing_shapeit.php", implode(" ", $args));
+		$phased_tmp = $stat_tmp;
+	}
 
 	//add unphased non-PASS variants, sort, create compressed file and index
 	$phased_merged = $parser->tempFile("_phased_merged.vcf");

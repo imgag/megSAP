@@ -14,6 +14,9 @@ clair3_models = [path]/data/tools/Clair3-v1.0.10/models
 dorado_model_version = v5.2.0
 dorado_model_path = [path]/data/dbs/dorado_basecall_models/
 sigprofilerextractor_data = [path]/data/dbs/SigProfilerExtractor/
+;reference panel (1000 Genomes high-coverage, 3202 samples, biallelic SNVs/indels) and genetic maps (SHAPEIT4 b38) for statistical phasing of long reads (analyze_longread.php -statistical_phasing), '[chr]' is replaced by the chromosome
+phasing_shapeit_panel = [path]/data/dbs/1000G/phased_panel_SNV_INDEL/panel.[chr].bcf
+phasing_shapeit_map = [path]/data/dbs/1000G/genetic_maps_b38/[chr].b38.gmap.gz
 
 [apptainer-container]
 container_aidiva = 1.4.3-20261123
@@ -56,6 +59,7 @@ container_SigProfilerExtractor = v1.2.6-20260116
 container_sniffles = v2.7.2-20260305
 container_spliceai = v1.3.1
 container_STAR = v2.7.11b
+container_shapeit4 = 4.2.2
 container_straglr = v1.5.5-20251119
 container_straglrOn = v0.2.4-20250730
 container_strelka2 = v2.9.10
