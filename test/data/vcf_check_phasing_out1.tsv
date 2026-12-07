@@ -1,0 +1,13 @@
+phased_PASS_hets	12/16
+phased_PASS_hets_pct	75.00
+phased_PASS_SNVs	5/7
+phased_PASS_SNVs_pct	71.43
+phased_PASS_indels	6/8
+phased_PASS_indels_pct	75.00
+het_indels_in_truth	7
+het_indels_not_het_in_truth	1
+phased_indels_correct	2
+phased_indels_wrong	1
+phased_indels_ambiguous	1
+phased_indels_no_snv_neighbour	2
+indels_correct_vs_SNVs_pct	66.67
