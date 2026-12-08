@@ -682,7 +682,11 @@ function json_results($se_data, $se_data_rep, $info)
 			
 			//zygosity
 			$var_id = get_variant_id($db_ngsd, $chr, $start, $end, $ref, $alt);
-			$genotype = $db_ngsd->getValue("SELECT genotype FROM detected_variant WHERE processed_sample_id='{$ps_id}' AND variant_id='{$var_id}'");
+			$genotype = $db_ngsd->getValue("SELECT genotype FROM detected_variant WHERE processed_sample_id='{$ps_id}' AND variant_id='{$var_id}'", "");
+			if ($genotype=="") //this can happen if the variant was not found in the sample, but in a multi/trio analysis. Assume it is heterozygous then.
+			{
+				$genotype = "het";
+			}
 			$var_data['zygosity'] = ['code' => convert_genotype($genotype)];
 			
 			//genes
