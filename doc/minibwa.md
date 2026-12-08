@@ -1,15 +1,19 @@
 # Minibwa integration
 
-The `test_minibwa` branch evaluates minibwa as a replacement for bwa-mem2 in
-megSAP's short-read alignment workflow, as described in
+The `test_minibwa` branch evaluates minibwa as an optional alternative to
+bwa-mem2 in megSAP's short-read alignment workflow, as described in
 [issue #606](https://github.com/imgag/megSAP/issues/606).
 
 ## Implementation
 
-- `src/Tools/mapping_bwa.php` invokes minibwa's native `map` command. The wrapper
-  filename and command-line interface are retained for existing pipeline callers.
-- `src/Install/index_genome.php` builds minibwa reference indexes and retains
-  the samtools FASTA index, checksum and reference-cache generation.
+- `src/Tools/mapping_bwa.php` selects BWA-MEM2 or minibwa from the
+  `short_read_aligner` setting. The wrapper filename and command-line interface
+  are retained for existing pipeline callers.
+- `src/Install/index_genome.php` uses the same setting to build the corresponding
+  reference indexes and retains samtools FASTA indexing, checksums and the
+  reference cache.
+- Missing or empty `short_read_aligner` settings use BWA-MEM2. Unsupported values
+  fail with an explicit error. The selected aligner is recorded in tool logs.
 - `src/Common/genomics.php` recognizes minibwa program headers when determining
   the genome build of a BAM file.
 - `settings.ini.default` registers the minibwa container version.
@@ -51,11 +55,35 @@ the build date, so the active configuration must match the resulting filename.
 
 ## Configuration
 
-The active configuration requires the following container entry:
+The default is BWA-MEM2, including for existing configuration files that omit
+this setting. In the active configuration's `[general]` section, use:
+
+```ini
+short_read_aligner = bwa-mem2
+```
+
+To opt into minibwa, change that entry to:
+
+```ini
+short_read_aligner = minibwa
+```
+
+For minibwa, the `[apptainer-container]` section also requires:
 
 ```ini
 container_minibwa = r429-20261207
 ```
+
+The BWA-MEM2 container entry and `bwa_mem2_suffix` remain supported. Selecting
+BWA-MEM2 does not require the minibwa container or minibwa indexes. Merely adding
+`container_minibwa` does **not** select minibwa. The choice applies to short-read
+DNA calls through `mapping_bwa.php`; RNA and long-read aligners are unchanged.
+
+For comparisons, keep two complete configurations copied from the same working
+configuration and change only `short_read_aligner`. Pass `--conf` to each run;
+ToolBase propagates it to child tools. Do not edit a configuration while a job
+using it is running. Use separate output directories and retain existing BAMs.
+Local configuration files can contain credentials and should not be committed.
 
 `container_folder` must contain the corresponding SIF image, unless it is
 already available in the local container cache. An existing `settings.ini`
@@ -99,17 +127,26 @@ Example indexing command:
 php src/Install/index_genome.php \
   -in /path/to/reference/GRCh38.fa \
   -threads 8 \
-  --conf /path/to/settings.ini
+  --conf /path/to/settings.minibwa.ini
 ```
+
+Here `settings.minibwa.ini` must explicitly set `short_read_aligner = minibwa`.
+With BWA-MEM2 selected, the same script instead creates BWA-MEM2 indexes.
+To prepare both, run it once with each complete configuration against the same
+prepared FASTA. The index formats have different filenames and can coexist.
+Prepare/mask the FASTA before generating the two sets; if the FASTA changes,
+rebuild both sets. Do not index or remask a reference being used by running jobs.
 
 Standard minibwa indexing requires over 50 GB RAM for a human genome. The
 `-low_mem` option selects the slower BWT-SW index builder when memory is limited.
-The `-mask` option is unnecessary when indexing an already prepared, masked
-reference.
+The `-low_mem` option is rejected when BWA-MEM2 is selected; `-threads` controls
+minibwa indexing only and must be positive. The `-mask` option is unnecessary
+when indexing an already prepared, masked reference.
 
 ## Alignment
 
-The wrapper constructs a command of the following form:
+When minibwa is selected, the wrapper constructs the same command as before
+the configurable-aligner change:
 
 ```bash
 minibwa map GRCh38.fa -K 100000000 -Y -b MD \
@@ -129,35 +166,51 @@ minibwa map GRCh38.fa -K 100000000 -Y -b MD \
 The previous `-v 2` argument is omitted because native `minibwa map` does not
 accept it. Minibwa's adaptive mapping defaults remain enabled.
 
-The wrapper checks that both minibwa indexes are present, readable and
-nonempty before removing an existing output BAM. Genome-build detection
-recognizes the minibwa `@PG` header using the reference-path search already
+When minibwa is selected, the wrapper checks that both minibwa indexes are
+present, readable and nonempty before removing an existing output BAM.
+Genome-build detection recognizes the minibwa `@PG` header using the reference-path search already
 used for minimap2.
 
 When a separate configuration is used, `--conf` must be passed to the entry
 point. ToolBase propagates it to child tools invoked through `execTool()`.
 
-## Validation status
+## Tests and validation
 
-Preliminary checks covered PHP syntax, compilation of the pinned minibwa
-source, indexing and alignment of the upstream mitochondrial example, BAM
-sorting and indexing, duplicate marking, genome-build detection and failure
-handling for missing indexes. These checks used native executables; the PHP
-wrapper checks used an adapter in place of container execution. They do not
-validate the SIF build or container bind mounts.
+From the repository root:
 
-The remaining evaluation consists of:
+```bash
+# Configuration defaults, supported values, host overrides and invalid settings.
+# No aligner, container, reference or database is required.
+php test/test_short_read_aligner.php
 
-1. Verifying the container build and execution, full-reference indexing and
-   a small alignment in the target environment.
-2. Running the megSAP tool and pipeline tests and reviewing differences from
-   the bwa-mem2 baseline.
-3. Comparing WGS variant calls, for example for `NA12878x3_33`, using matched
-   input data, reference sequence and downstream analysis settings.
+# Small synthetic reference; exercises indexing, mapping, read groups, MD tags,
+# duplicate marking, BAM sorting/indexing and failure handling for both aligners.
+# Requires BWA-MEM2, minibwa, samtools and samblaster containers.
+php test/tool_test_short_read_aligners.php --conf /path/to/settings.ini
 
-The full tool/pipeline comparisons and WGS variant comparison have not yet
-been performed. Existing expected BAM outputs are retained pending review
-of alignment changes.
+# Existing full-reference BWA-MEM2 regression test and expected BAMs.
+# Explicitly uses BWA-MEM2 even if settings.ini selects minibwa.
+php test/tool_test_mapping_bwa.php --conf /path/to/settings.ini
+```
+
+The two tool tests create temporary, isolated configurations using the installed
+container locations/versions and disable NGSD. They do not modify `settings.ini`.
+Synthetic-reference outputs go to `test/data_out/tool_test_short_read_aligners/`.
+The existing regression test writes to `test/data_out/tool_test_mapping_bwa/`;
+copy any earlier comparison results out of that directory before rerunning it,
+because the test framework clears its output directory at startup.
+
+The synthetic test establishes expected behavior on known sequences. It is not
+a validation of biological equivalence between the aligners. Existing expected
+BWA-MEM2 BAMs are retained; they are not used as minibwa truth data. The complete
+GRCh38 tool/pipeline regressions and WGS variant-call comparison still need to
+be run in the target environment with matched inputs, references and downstream
+settings (for example, for `NA12878x3_33`).
+
+To check that integration did not change minibwa mappings, retain the BAMs made
+with the original minibwa-only revision, rerun with minibwa explicitly selected,
+and compare alignment records. Whole-file checksums can differ because of BAM
+headers, command paths, timestamps or compression.
 
 ## References
 

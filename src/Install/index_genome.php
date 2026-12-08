@@ -8,7 +8,7 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../Common/all.php");
 error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 
 //parse command line arguments
-$parser = new ToolBase("index_genome", "Indexes a genome FASTA file with minibwa and samtools.");
+$parser = new ToolBase("index_genome", "Indexes a genome FASTA with the short_read_aligner setting (bwa-mem2 or minibwa) and samtools.");
 $parser->addInfile("in", "FASTA file to index.", false);
 $parser->addInt("threads", "Number of threads for minibwa indexing (requires OpenMP).", true, 2);
 $parser->addFlag("low_mem", "Use minibwa's slower, low-memory indexing algorithm.");
@@ -16,6 +16,17 @@ $parser->addFlag("mask", "Mask false duplications in GRCh38 (see https://www.nat
 $parser->addInfile("additional_masking_region", "BED file containing additional regions which should be masked (e.g. for targeted calling)", true);
 $parser->addFlag("skip_checksum_update", "Do not update FASTA checksums to prevent problems with IGV and custom masked genomes.");
 extract($parser->parse($argv));
+
+$aligner = short_read_aligner();
+if ($low_mem && $aligner!="minibwa")
+{
+	trigger_error("The -low_mem option requires short_read_aligner = minibwa.", E_USER_ERROR);
+}
+if ($threads<1)
+{
+	trigger_error("The -threads option must be at least 1.", E_USER_ERROR);
+}
+$parser->log("Short-read aligner: {$aligner}");
 
 if ($mask || ($additional_masking_region != ""))
 {
@@ -36,11 +47,19 @@ if ($mask || ($additional_masking_region != ""))
 	else $parser->moveFile($tmp, $in);
 }
 
-//minibwa indexes: <FASTA>.l2b and <FASTA>.mbw
-$index_params = "index -t {$threads}";
-if ($low_mem) $index_params .= " -l";
-$index_params .= " ".escapeshellarg($in);
-$parser->execApptainer("minibwa", "minibwa", $index_params, [$in], [dirname($in)]);
+if ($aligner=="bwa-mem2")
+{
+	$suffix = trim(get_path("bwa_mem2_suffix", false));
+	$parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", "index ".escapeshellarg($in), [$in], [dirname($in)]);
+}
+else
+{
+	//minibwa indexes: <FASTA>.l2b and <FASTA>.mbw
+	$index_params = "index -t {$threads}";
+	if ($low_mem) $index_params .= " -l";
+	$index_params .= " ".escapeshellarg($in);
+	$parser->execApptainer("minibwa", "minibwa", $index_params, [$in], [dirname($in)]);
+}
 
 //samtools FAI file
 $parser->execApptainer("samtools", "samtools", "faidx {$in}", [$in]);
