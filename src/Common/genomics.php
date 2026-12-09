@@ -105,7 +105,7 @@ function get_ref_seq($build, $chr, $start, $end, $cache_size=0, $use_local_data=
 	static $cache_end = null;
 	static $cache_sequence = null;
 
-	//fix chromosome for GHCh37
+	//fix chromosome for GRCh37
 	if ($chr=="chrM") $chr = "chrMT";
 
 	if ($cache_size > 0)
@@ -581,7 +581,7 @@ function updateNormalSample(&$db_conn, $ps_tumor, $ps_normal, $overwrite = false
 }
 
 //Convert variant in GSvar format to VCF format.
-function gsvar_to_vcf($build, $chr, $start, $ref, $obs)
+function gsvar_to_vcf($build, $chr, $start, $ref, $obs, $chr_seq=null)
 {
 	$ref = trim($ref,"-");
 	$obs = trim($obs,"-");
@@ -590,12 +590,26 @@ function gsvar_to_vcf($build, $chr, $start, $ref, $obs)
 	$extra1 = "";
 	if(strlen($ref)==0 && strlen($obs)>=1) // simple insertion - add prefix
 	{
-		$extra1 = get_ref_seq($build, $chr,$start,$start);
+		if (is_null($chr_seq))
+		{
+			$extra1 = get_ref_seq($build, $chr, $start, $start);
+		}
+		else
+		{
+			$extra1 = $chr_seq[$start];
+		}
 	}
 	else if(strlen($ref)>=1 && strlen($obs)==0) // simple deletion - correct start and add prefix
 	{
 		$start -= 1;
-		$extra1 = get_ref_seq($build, $chr,$start,$start);
+		if (is_null($chr_seq))
+		{
+			$extra1 = get_ref_seq($build, $chr, $start, $start);
+		}
+		else
+		{
+			$extra1 = $chr_seq[$start];
+		}
 	}
 	else if (strlen($ref)==strlen($obs)) //SNP or MNP - nothing to do
 	{
@@ -604,7 +618,14 @@ function gsvar_to_vcf($build, $chr, $start, $ref, $obs)
 	else if(strlen($ref)>1 || strlen($obs)>1) // complex indel - correct start and add prefix
 	{
 		$start -= 1;
-		$extra1 = get_ref_seq($build, $chr,$start, $start);
+		if (is_null($chr_seq))
+		{
+			$extra1 = get_ref_seq($build, $chr, $start, $start);
+		}
+		else
+		{
+			$extra1 = $chr_seq[$start];
+		}
 	}
 
 	// combine all information
