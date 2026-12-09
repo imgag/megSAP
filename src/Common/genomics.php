@@ -2798,6 +2798,82 @@ function vcf_unphase($in, $out)
 }
 
 
+//Merges split multi-allelic variants (two heterozygous PASS records at the same position, e.g. './1' or '0/1', split by VcfBreakMulti) into one multi-allelic record with genotype '1/2' (first sample only).
+//REF is the longer REF of both records, the ALT of the other record is extended by the missing REF bases. AF values are joined, all other values are taken from the first record.
+//All other records are written unchanged. Returns the number of merged records.
+function vcf_merge_multi($in, $out)
+{
+	$h_in = gzopen2($in, "r");
+	$h_out = fopen2($out, "w");
+	$c_merged = 0;
+	$group = []; //records at the current position
+	$flush = function() use (&$group, $h_out, &$c_merged)
+	{
+		//candidates: heterozygous PASS records (the other allele missing or REF)
+		$cand = [];
+		foreach($group as $i => $parts)
+		{
+			if (count($parts)<10 || $parts[6]!="PASS" || contains($parts[4], ",")) continue;
+			$format = explode(":", $parts[8]);
+			if ($format[0]!="GT") continue;
+			$gt = explode(":", $parts[9])[0];
+			if (in_array($gt, ["./1", "1/.", ".|1", "1|.", "0/1", "1/0", "0|1", "1|0"])) $cand[] = $i;
+		}
+		$merged = null;
+		if (count($cand)==2)
+		{
+			list($p1, $p2) = [$group[$cand[0]], $group[$cand[1]]];
+			$ref = strlen($p1[3])>=strlen($p2[3]) ? $p1[3] : $p2[3];
+			if (starts_with($ref, $p1[3]) && starts_with($ref, $p2[3]) && $p1[8]==$p2[8])
+			{
+				$alt1 = $p1[4].substr($ref, strlen($p1[3]));
+				$alt2 = $p2[4].substr($ref, strlen($p2[3]));
+				if ($alt1!=$alt2 && $alt1!=$ref && $alt2!=$ref)
+				{
+					$format = explode(":", $p1[8]);
+					$v1 = explode(":", $p1[9]);
+					$v2 = explode(":", $p2[9]);
+					$v1[0] = "1/2";
+					$i_af = array_search("AF", $format);
+					if ($i_af!==false && isset($v1[$i_af]) && isset($v2[$i_af])) $v1[$i_af] = $v1[$i_af].",".$v2[$i_af];
+					$merged = $p1;
+					$merged[3] = $ref;
+					$merged[4] = "{$alt1},{$alt2}";
+					$merged[9] = implode(":", $v1);
+				}
+			}
+		}
+		foreach($group as $i => $parts)
+		{
+			if ($merged!==null && $i==$cand[1]) continue;
+			if ($merged!==null && $i==$cand[0])
+			{
+				$parts = $merged;
+				++$c_merged;
+			}
+			fwrite($h_out, implode("\t", $parts)."\n");
+		}
+		$group = [];
+	};
+	while(!gzeof($h_in))
+	{
+		$line = nl_trim(gzgets($h_in));
+		if ($line=="") continue;
+		if ($line[0]=="#")
+		{
+			fwrite($h_out, $line."\n");
+			continue;
+		}
+		$parts = explode("\t", $line);
+		if (count($group)>0 && ($group[0][0]!=$parts[0] || $group[0][1]!=$parts[1])) $flush();
+		$group[] = $parts;
+	}
+	$flush();
+	gzclose($h_in);
+	fclose($h_out);
+	return $c_merged;
+}
+
 //returns the AA range for a HGVS.p string like 'p.Gly105Arg'. Returns null if no position is contained.
 function get_aa_range($hgvs)
 {

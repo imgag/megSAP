@@ -40,6 +40,7 @@ else
 }
 $out = "{$folder}/{$name}_var.vcf.gz";
 $out_gvcf = "{$folder}/{$name}_var.gvcf.gz";
+$out_raw = "{$folder}/{$name}_var_raw.vcf.gz"; //multi-allelic variants not split, used for phasing
 
 //create basic variant calls
 $args = array();
@@ -144,61 +145,64 @@ else
 }
 
 
-//post-processing 
-$pipeline = array();
-
-//stream vcf
-$pipeline[] = array("zcat", "{$clair_merged_vcf2}");
-
-//filter variants according to variant quality>5
-$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfFilter", "-qual 5 -remove_invalid -ref $genome", [$genome], [], true));
-
-//split complex variants to primitives
-//this step has to be performed before VcfBreakMulti - otherwise mulitallelic variants that contain both 'hom' and 'het' genotypes fail - see NA12878 amplicon test chr2:215632236-215632276
-$pipeline[] = ["", $parser->execApptainer("vcflib", "vcfallelicprimitives", "-kg", [], [], true)];
-
-//split multi allelic variants
-$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "", [], [], true));
-//normalize all variants and align INDELs to the left
-$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref $genome", [$genome], [], true));
-
-//sort variants by genomic position
-$uncompressed_vcf = $parser->tempFile(".vcf");
-$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true));
-
-//fix error in VCF file and strip unneeded information
-$pipeline[] = array("php ".repository_basedir()."/src/Tools/vcf_fix.php", "--clair3_mode > {$uncompressed_vcf}", false);
-
-//execute post-processing pipeline
-$parser->execPipeline($pipeline, "clair post processing");
-
-//add name/pipeline info to VCF header
-$vcf = Matrix::fromTSV($uncompressed_vcf);
-$comments = $vcf->getComments();
-$comments[] = "#reference={$genome}\n";
-$comments[] = "#fileDate=".date("Ymd")."\n";
-$comments[] = "#ANALYSISTYPE=GERMLINE_SINGLESAMPLE\n";
-$comments[] = "#PIPELINE=".repository_revision(true)."\n";
-$comments[] = gsvar_sample_header($name, array("DiseaseStatus"=>"Affected"), "#", "");
-$vcf->setComments($comments);
-$vcf->toTSV($uncompressed_vcf);
-
-//mark off-target variants
-if ($target_extend>0)
+//post-processing: variant list with split multi-allelic variants and variant list with multi-allelic variants (used for phasing)
+foreach([$out=>true, $out_raw=>false] as $out_file => $split_multi)
 {
-	$on_target_region = $parser->tempFile(".bed");
-	$result = $parser->execApptainer("ngs-bits", "BedAdd", "-in {$target} {$target_mito} -out {$on_target_region}", [$target]);
-	$tmp = $parser->tempFile(".vcf");
-	$parser->execApptainer("ngs-bits", "VariantFilterRegions", "-in $uncompressed_vcf -mark off-target -reg {$on_target_region} -out $tmp", [$on_target_region]);
-	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp > $out", [], [dirname($out)]);
-}
-else
-{
-	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $uncompressed_vcf > $out", [], [dirname($out)]);
-}
+	$pipeline = array();
 
-//index output file
-$parser->execApptainer("htslib", "tabix", "-f -p vcf $out", [], [dirname($out)]);
+	//stream vcf
+	$pipeline[] = array("zcat", "{$clair_merged_vcf2}");
+
+	//filter variants according to variant quality>5
+	$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfFilter", "-qual 5 -remove_invalid -ref $genome", [$genome], [], true));
+
+	//split complex variants to primitives
+	//this step has to be performed before VcfBreakMulti - otherwise mulitallelic variants that contain both 'hom' and 'het' genotypes fail - see NA12878 amplicon test chr2:215632236-215632276
+	$pipeline[] = ["", $parser->execApptainer("vcflib", "vcfallelicprimitives", "-kg", [], [], true)];
+
+	//split multi allelic variants
+	if ($split_multi) $pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "", [], [], true));
+	//normalize all variants and align INDELs to the left (multi-allelic variants are not normalized)
+	$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref $genome", [$genome], [], true));
+
+	//sort variants by genomic position
+	$uncompressed_vcf = $parser->tempFile(".vcf");
+	$pipeline[] = array("", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true));
+
+	//fix error in VCF file and strip unneeded information
+	$pipeline[] = array("php ".repository_basedir()."/src/Tools/vcf_fix.php", "--clair3_mode > {$uncompressed_vcf}", false);
+
+	//execute post-processing pipeline
+	$parser->execPipeline($pipeline, "clair post processing");
+
+	//add name/pipeline info to VCF header
+	$vcf = Matrix::fromTSV($uncompressed_vcf);
+	$comments = $vcf->getComments();
+	$comments[] = "#reference={$genome}\n";
+	$comments[] = "#fileDate=".date("Ymd")."\n";
+	$comments[] = "#ANALYSISTYPE=GERMLINE_SINGLESAMPLE\n";
+	$comments[] = "#PIPELINE=".repository_revision(true)."\n";
+	$comments[] = gsvar_sample_header($name, array("DiseaseStatus"=>"Affected"), "#", "");
+	$vcf->setComments($comments);
+	$vcf->toTSV($uncompressed_vcf);
+
+	//mark off-target variants
+	if ($target_extend>0)
+	{
+		$on_target_region = $parser->tempFile(".bed");
+		$result = $parser->execApptainer("ngs-bits", "BedAdd", "-in {$target} {$target_mito} -out {$on_target_region}", [$target]);
+		$tmp = $parser->tempFile(".vcf");
+		$parser->execApptainer("ngs-bits", "VariantFilterRegions", "-in $uncompressed_vcf -mark off-target -reg {$on_target_region} -out $tmp", [$on_target_region]);
+		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp > $out_file", [], [dirname($out_file)]);
+	}
+	else
+	{
+		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $uncompressed_vcf > $out_file", [], [dirname($out_file)]);
+	}
+
+	//index output file
+	$parser->execApptainer("htslib", "tabix", "-f -p vcf $out_file", [], [dirname($out_file)]);
+}
 
 //create/copy gvcf:
 $pipeline = array();

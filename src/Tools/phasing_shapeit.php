@@ -25,7 +25,7 @@ $panel_pattern = get_path("phasing_shapeit_panel", false);
 $map_pattern = get_path("phasing_shapeit_map", false);
 if ($panel_pattern=="" || $map_pattern=="") trigger_error("Statistical phasing requires 'phasing_shapeit_panel' and 'phasing_shapeit_map' in the settings!", E_USER_ERROR);
 
-//(1) write one SHAPEIT target VCF per chromosome: GT and PS only, genotypes with missing alleles (e.g. './1') are skipped
+//(1) write one SHAPEIT target VCF per chromosome: GT and PS only, genotypes with missing alleles (e.g. './1') and multi-allelic variants are skipped
 $chrs = explode(",", $chrs);
 $targets = [];
 $handles = [];
@@ -48,7 +48,7 @@ while(!gzeof($h))
 	$values = explode(":", $parts[9]);
 	$i_gt = array_search("GT", $format);
 	$i_ps = array_search("PS", $format);
-	if ($i_gt===false || !isset($values[$i_gt]) || contains($values[$i_gt], ".")) continue;
+	if ($i_gt===false || !isset($values[$i_gt]) || contains($values[$i_gt], ".") || contains($parts[4], ",")) continue;
 	$gt = $values[$i_gt];
 	$ps = ($i_ps!==false && isset($values[$i_ps])) ? $values[$i_ps] : ".";
 

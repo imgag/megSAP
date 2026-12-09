@@ -603,6 +603,16 @@ check_file($out, data_folder()."/vcf_unphase_out.vcf", true);
 end_test();
 
 //##################################################################################
+start_test("vcf_merge_multi");
+
+//merged: SNVs, deletions (REF extended), insertions, other allele REF (split phased genotype); not merged: non-PASS, PASS + mosaic call, single record, incompatible REF
+$out = output_folder()."/vcf_merge_multi_out.vcf";
+check(vcf_merge_multi(data_folder()."/vcf_merge_multi_in.vcf", $out), 4);
+check_file($out, data_folder()."/vcf_merge_multi_out.vcf", true);
+
+end_test();
+
+//##################################################################################
 start_test("vcf_sort_comments");
 
 $comments = array(

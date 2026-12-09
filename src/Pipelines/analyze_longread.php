@@ -128,6 +128,7 @@ $modkit_summary = $folder."/".$name."_modkit_summary.txt";
 $epigen_tsv = $folder."/".$name."_epigen.tsv";
 //variant calling
 $vcf_file = $folder."/".$name."_var.vcf.gz";
+$vcf_raw_file = $folder."/".$name."_var_raw.vcf.gz"; //variant list with multi-allelic variants not split (ONT), used for phasing
 $gvcf_file = $folder."/".$name."_var.gvcf.gz";
 $vcf_file_annotated = $folder."/".$name."_var_annotated.vcf.gz";
 $var_file = $folder."/".$name.".GSvar.gz";
@@ -397,6 +398,10 @@ if(db_is_enabled("NGSD") && !$no_gender_check)
 //variant calling
 if (in_array("vc", $steps))
 {
+	//remove variant list with multi-allelic variants of previous runs (written by the ONT variant calling)
+	if (file_exists($vcf_raw_file)) unlink($vcf_raw_file);
+	if (file_exists($vcf_raw_file.".tbi")) unlink($vcf_raw_file.".tbi");
+
 	if ($platform == "PacBio")
 	{
 		$args = [];
@@ -567,6 +572,7 @@ if (in_array("vc", $steps))
 		$args[] = "-model_type ONT_R104";
 		$args[] = "-bam ".$used_bam_or_cram;
 		$args[] = "-out ".$vcf_file;
+		$args[] = "-out_raw ".$vcf_raw_file;
 		$args[] = "-build ".$build;
 		$args[] = "-threads ".$threads;
 		$args[] = "-target ".$sys['target_file'];
@@ -792,9 +798,26 @@ if (in_array("ph", $steps))
 		trigger_error("Methylation annotation detected. Using intermediate modcall step.", E_USER_NOTICE);
 	}
 
+	//phasing input: variants with multi-allelic variants not split (ONT). Multi-allelic variants are phased by BamHaplotag and split afterwards.
+	$phasing_input = $parser->tempFile("_var_raw_unphased.vcf");
+	if (file_exists($vcf_raw_file))
+	{
+		//header of the variant list (header lines of mosaic/mito calls, contigs) and variants of the multi-allelic variant list
+		$tmp_raw_unphased = $parser->tempFile("_var_raw_unphased_records.vcf");
+		vcf_unphase($vcf_raw_file, $tmp_raw_unphased);
+		$parser->exec("grep", "'^#' {$tmp_vcf_unphased} > {$phasing_input}");
+		$parser->exec("grep", "-v '^#' {$tmp_raw_unphased} >> {$phasing_input}", true, false);
+	}
+	else
+	{
+		//variant calling with an older megSAP version: split multi-allelic variants are merged again
+		$c_merged = vcf_merge_multi($tmp_vcf_unphased, $phasing_input);
+		trigger_error("Variant list with multi-allelic variants not split '{$vcf_raw_file}' not found: {$c_merged} split multi-allelic variants merged for phasing.", E_USER_NOTICE);
+	}
+
 	//phase only PASS variants: non-PASS calls (mostly mosaic calls) are mostly false heterozygous calls. LongPhase uses them as phasing evidence, which causes wrong joins of phase blocks.
 	$vcf_pass = $parser->tempFile("_pass.vcf");
-	$parser->execApptainer("ngs-bits", "VcfFilter", "-in {$tmp_vcf_unphased} -out {$vcf_pass} -filter_empty -ref {$genome}", [$tmp_vcf_unphased, $genome]);
+	$parser->execApptainer("ngs-bits", "VcfFilter", "-in {$phasing_input} -out {$vcf_pass} -filter_empty -ref {$genome}", [$phasing_input, $genome]);
 	$parser->execApptainer("htslib", "bgzip", "-f -@ {$threads} {$vcf_pass}", [], [dirname($vcf_pass)]);
 	$vcf_pass = $vcf_pass.".gz";
 	$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_pass}", [], [dirname($vcf_pass)]);
@@ -852,11 +875,19 @@ if (in_array("ph", $steps))
 		$parser->execApptainer("htslib", "tabix", "-f -p vcf $sv_vcf_file", [], [dirname($sv_vcf_file)]);
 	}
 
-	//tag BAM file and phase the unphased PASS variants (mainly indels) by the tagged reads (phased variants and all other records are written unchanged)
+	//tag BAM file and phase the unphased PASS variants (mainly indels and multi-allelic variants) by the tagged reads (phased variants and all other records are written unchanged)
 	$tagged_bam_file = $parser->tempFile(".tagged.bam");
 	$bht_vcf = $parser->tempFile("_bamhaplotag.vcf");
 	$parser->execApptainer("ngs-bits", "BamHaplotag", "-in {$used_bam_or_cram} -vcf {$vcf_file} -out {$tagged_bam_file} -out_vcf {$bht_vcf} -ref {$genome} -threads {$threads}", [$used_bam_or_cram, $vcf_file, $genome], [dirname($tagged_bam_file), dirname($bht_vcf)]);
 	$parser->indexBam($tagged_bam_file, $threads);
+	//split multi-allelic variants as in the variant calling. Phased genotypes of the split alleles are completed with the REF allele (e.g. '1|2' > '1|0' and '0|1'), unphased genotypes stay './1'.
+	$bht_split = $parser->tempFile("_bamhaplotag_split.vcf");
+	$pipeline = [];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "-in {$bht_vcf} -no_errors", [$bht_vcf], [], true)];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref {$genome}", [$genome], [], true)];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfStreamSort", "-out {$bht_split}", [], [dirname($bht_split)], true)];
+	$parser->execPipeline($pipeline, "split multi-allelic variants");
+	$bht_vcf = $bht_split;
 	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$bht_vcf} > {$vcf_file}", [$bht_vcf], [dirname($vcf_file)]);
 	$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [], [dirname($vcf_file)]);
 

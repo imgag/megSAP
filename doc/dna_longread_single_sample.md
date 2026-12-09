@@ -68,7 +68,7 @@ Phasing (step `ph`) is performed using these tools:
 |-------------------------------------------|---------------------------------|------------|
 | phasing (read-based phase blocks)         | longphase                       | PASS SNVs, SVs and 5mC |
 | statistical phasing (optional)            | SHAPEIT4                        | flag `-statistical_phasing` |
-| haplotagging and phasing of indels        | BamHaplotag                     |            |
+| haplotagging, phasing of indels and multi-allelic variants | BamHaplotag    |            |
 
 The phasing method and a benchmark are described [here](longread_phasing.md).
 

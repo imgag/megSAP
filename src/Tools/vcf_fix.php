@@ -112,6 +112,10 @@ function write($h_out, $var)
 			{
 				$sample['AF'] = number_format($sample['AF'], 3);
 			}
+			else if (isset($sample['AF']) && contains($sample['AF'], ",") && count(array_filter(explode(",", $sample['AF']), "is_numeric"))==count(explode(",", $sample['AF']))) //multi-allelic variants
+			{
+				$sample['AF'] = implode(",", array_map(function($af) { return number_format($af, 3); }, explode(",", $sample['AF'])));
+			}
 			else
 			{
 				$sample['AF'] = ".";
