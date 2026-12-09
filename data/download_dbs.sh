@@ -40,7 +40,7 @@ mkdir -p dbSNP
 cd dbSNP
 wget https://ftp.ncbi.nih.gov/snp/archive/b157/VCF/GCF_000001405.40.gz
 zcat GCF_000001405.40.gz | php $src/Install/db_converter_dbsnp.php | singularity exec $ngsbits VcfBreakMulti | singularity exec -B $genome_dir $ngsbits VcfLeftNormalize -stream -ref $genome | singularity exec $ngsbits VcfStreamSort | singularity exec $htslib bgzip > dbSNP_b157.vcf.gz
-singularity exec $htslib tabix -p vcf -C -m9 -f dbSNP_b157.vcf.gz
+singularity exec $htslib tabix -f -C -m 9 -p vcf dbSNP_b157.vcf.gz
 
 #Download Ensembl transcripts database
 cd $dbs
@@ -106,7 +106,7 @@ cd $dbs
 mkdir -p ClinVar 
 cd ClinVar
 wget -O - https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/archive_2.0/2026/clinvar_20261108.vcf.gz | gunzip | php $src/Install/db_converter_clinvar.php | singularity exec $ngsbits VcfStreamSort | singularity exec $htslib bgzip > clinvar_20261108_converted_GRCh38.vcf.gz
-singularity exec $htslib tabix -C -m 9 -p vcf clinvar_20261108_converted_GRCh38.vcf.gz
+singularity exec $htslib tabix -f -C -m 7 -p vcf clinvar_20261108_converted_GRCh38.vcf.gz
 #CNVs
 wget -O - https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/archive/variant_summary_2026-11.txt.gz | gunzip > variant_summary_2026-11.txt
 cat variant_summary_2026-11.txt | php $src/Install/db_converter_clinvar_cnvs.php 5 "Pathogenic/Likely pathogenic" | sort | uniq > clinvar_cnvs_2026-11.bed
@@ -148,10 +148,10 @@ wget -O - https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/v
 wget -O - https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chrX.vcf.bgz | gunzip | singularity exec -B $genome_dir $ngsbits VcfLeftNormalize -stream -ref $genome | singularity exec $ngsbits VcfStreamSort | php $src/Install/db_converter_gnomad.php >> gnomAD_genome_v4.1.1_GRCh38.vcf
 wget -O - https://storage.googleapis.com/gcp-public-data--gnomad/release/4.1.1/vcf/genomes/gnomad.genomes.v4.1.1.sites.chrY.vcf.bgz | gunzip | singularity exec -B $genome_dir $ngsbits VcfLeftNormalize -stream -ref $genome | singularity exec $ngsbits VcfStreamSort | php $src/Install/db_converter_gnomad.php >> gnomAD_genome_v4.1.1_GRCh38.vcf
 singularity exec $htslib bgzip gnomAD_genome_v4.1.1_GRCh38.vcf
-singularity exec $htslib tabix -C -m 9 -p vcf gnomAD_genome_v4.1.1_GRCh38.vcf.gz
+singularity exec $htslib tabix -f -C -m 9 -p vcf gnomAD_genome_v4.1.1_GRCh38.vcf.gz
 wget -O - https://storage.googleapis.com/gcp-public-data--gnomad/release/3.1/vcf/genomes/gnomad.genomes.v3.1.sites.chrM.vcf.bgz | gunzip | singularity exec -B $genome_dir $ngsbits VcfLeftNormalize -stream -ref $genome | singularity exec $ngsbits VcfStreamSort >> gnomAD_genome_v3.1.mito_GRCh38.vcf
 singularity exec $htslib bgzip gnomAD_genome_v3.1.mito_GRCh38.vcf
-singularity exec $htslib tabix -C -m 9 -p vcf gnomAD_genome_v3.1.mito_GRCh38.vcf.gz
+singularity exec $htslib tabix -f -C -m 13 -p vcf gnomAD_genome_v3.1.mito_GRCh38.vcf.gz
 
 #Install phyloP
 cd $dbs
@@ -166,7 +166,7 @@ cd CADD
 wget -O - https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/gnomad.genomes.r4.0.indel.tsv.gz > CADD_InDels_1.7_GRCh38.tsv.gz
 wget -O - https://kircherlab.bihealth.org/download/CADD/v1.7/GRCh38/whole_genome_SNVs.tsv.gz > CADD_SNVs_1.7_GRCh38.tsv.gz
 zcat CADD_InDels_1.7_GRCh38.tsv.gz | php $src/Install/db_converter_cadd.php -build GRCh38 | singularity exec $ngsbits VcfStreamSort | singularity exec $htslib bgzip > CADD_InDels_1.7_GRCh38.vcf.gz
-singularity exec $htslib tabix -f -C -m 9 -p vcf CADD_InDels_1.7_GRCh38.vcf.gz
+singularity exec $htslib tabix -f -C -m 11 -p vcf CADD_InDels_1.7_GRCh38.vcf.gz
 zcat CADD_SNVs_1.7_GRCh38.tsv.gz | php $src/Install/db_converter_cadd.php -build GRCh38 | singularity exec $ngsbits VcfStreamSort | singularity exec $htslib bgzip > CADD_SNVs_1.7_GRCh38.vcf.gz
 singularity exec $htslib tabix -f -C -m 9 -p vcf CADD_SNVs_1.7_GRCh38.vcf.gz
 singularity exec -B $genome_dir $ngsbits VcfCheck -in CADD_InDels_1.7_GRCh38.vcf.gz -lines 1000 -ref $genome
@@ -182,7 +182,7 @@ unzip -p revel-v1.3_all_chromosomes.zip | php $src/Install/db_converter_revel.ph
 singularity exec $ngsbits VcfSort -in tmp.vcf -out REVEL_1.3.vcf -split_chrs
 rm tmp.vcf
 singularity exec $htslib bgzip REVEL_1.3.vcf
-singularity exec $htslib tabix -f -C -m 9 -p vcf REVEL_1.3.vcf.gz
+singularity exec $htslib tabix -f -C -m 10 -p vcf REVEL_1.3.vcf.gz
 singularity exec -B $genome_dir $ngsbits VcfCheck -in REVEL_1.3.vcf.gz -lines 1000 -ref $genome
 
 #download and convert AlphaMissense - Attention: for non-commercial use only!
@@ -193,20 +193,20 @@ wget -O AlphaMissense_hg38.tsv.gz https://storage.googleapis.com/dm_alphamissens
 php $src/Install/db_converter_alphamissense.php AlphaMissense_hg38.tsv.gz > AlphaMissense_hg38.vcf
 singularity exec $ngsbits VcfSort -in AlphaMissense_hg38.vcf -out AlphaMissense_hg38.vcf -split_chrs
 singularity exec $htslib bgzip AlphaMissense_hg38.vcf
-singularity exec $htslib tabix -p vcf AlphaMissense_hg38.vcf.gz
+singularity exec $htslib tabix -f -C -m 8 -p vcf AlphaMissense_hg38.vcf.gz
 #also download isoforms file as backup - for some genes the main file does not contain anything, e.g. PRPH2
 wget -O AlphaMissense_isoforms_hg38.tsv.gz https://storage.googleapis.com/dm_alphamissense/AlphaMissense_isoforms_hg38.tsv.gz
 php $src/Install/db_converter_alphamissense.php AlphaMissense_isoforms_hg38.tsv.gz > AlphaMissense_isoforms_hg38.vcf
 singularity exec $ngsbits VcfSort -in AlphaMissense_isoforms_hg38.vcf -out AlphaMissense_isoforms_hg38.vcf -split_chrs
 singularity exec $htslib bgzip AlphaMissense_isoforms_hg38.vcf
-singularity exec $htslib tabix -p vcf AlphaMissense_isoforms_hg38.vcf.gz
+singularity exec $htslib tabix -f -C -m 9 -p vcf AlphaMissense_isoforms_hg38.vcf.gz
 
 #download annotation file for SpliceAI
 cd $dbs
 mkdir -p SpliceAI
 cd SpliceAI
 wget https://megsap.de/download/SpliceAI/spliceai_scores_2026_07_31_GRCh38.vcf.gz -O spliceai_scores_2026_07_31_GRCh38.vcf.gz
-singularity exec $htslib tabix -C -m 9 -p vcf spliceai_scores_2026_07_31_GRCh38.vcf.gz
+singularity exec $htslib tabix -f -C -m 9 -p vcf spliceai_scores_2026_07_31_GRCh38.vcf.gz
 
 #download reference data for gene expression
 #Human Protein Atlas HPA
