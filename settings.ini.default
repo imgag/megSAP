@@ -86,7 +86,7 @@ cnv_bin_size_longread_wgs = 10000
 use_deepsomatic = false
 use_clair3 = false
 ;Short-read DNA aligner: bwa-mem2 (default) or minibwa. Also used by index_genome.php.
-short_read_aligner = bwa-mem2
+short_read_aligner = minibwa
 bwa_mem2_suffix = 
 annotate_refseq_consequences = false
 location = ""
