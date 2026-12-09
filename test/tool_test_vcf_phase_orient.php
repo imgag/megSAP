@@ -5,7 +5,7 @@ require_once("framework.php");
 $name = "vcf_phase_orient";
 start_test($name);
 
-//default: block 100 kept, block 1000 flipped, block 2000 not joined (only one matching site), chr2 not joined (conflicting orientation); SVs oriented with their block
+//default: block 100 kept, block 1000 flipped (also the multi-allelic variant), block 2000 not joined (only one matching site), chr2 not joined (conflicting orientation); SVs oriented with their block
 $out_file1 = output_folder().$name."_out1.vcf";
 $out_file1_sv = output_folder().$name."_out1_sv.vcf";
 check_exec("php ".src_folder()."/Tools/{$name}.php -in ".data_folder().$name."_in1.vcf -stat ".data_folder().$name."_in1_stat.vcf -out {$out_file1} -sv_in ".data_folder().$name."_in1_sv.vcf -sv_out {$out_file1_sv}");

@@ -76,10 +76,17 @@ function gt_and_ps($parts)
 	return [$gt, $ps, $i_gt, $i_ps];
 }
 
-//returns if the genotype is a phased heterozygous genotype that can be flipped
+//returns if the genotype is a phased heterozygous genotype that can be flipped (also multi-allelic, e.g. '1|2')
 function is_flippable($gt)
 {
-	return $gt=="0|1" || $gt=="1|0";
+	$alleles = explode("|", $gt);
+	return count($alleles)==2 && ctype_digit($alleles[0]) && ctype_digit($alleles[1]) && $alleles[0]!=$alleles[1];
+}
+
+//flips a phased genotype (e.g. '0|1' > '1|0')
+function flip_gt($gt)
+{
+	return implode("|", array_reverse(explode("|", $gt)));
 }
 
 //iterates over the phased heterozygous variants of the read-based VCF and assigns sub-block identifiers (identical in both passes)
@@ -232,7 +239,7 @@ while(!gzeof($h))
 			{
 				if ($flip[$sub])
 				{
-					$values[$i_gt] = strrev($gt);
+					$values[$i_gt] = flip_gt($gt);
 					++$c_joined_flipped;
 				}
 				else
@@ -305,7 +312,7 @@ if ($sv_in!="")
 				{
 					if ($flip[$sub])
 					{
-						$values[$i_gt] = strrev($gt);
+						$values[$i_gt] = flip_gt($gt);
 						++$c_sv_flipped;
 					}
 					$values[$i_ps] = $joined_ps[$sub];

@@ -66,9 +66,10 @@ Phasing (step `ph`) is performed using these tools:
 
 | step                                      | tool                            | comments   |
 |-------------------------------------------|---------------------------------|------------|
-| phasing (read-based phase blocks)         | longphase                       | PASS SNVs, SVs and 5mC |
+| phasing (read-based phase blocks), ONT    | longphase                       | PASS SNVs, SVs and 5mC |
+| phasing and haplotagging, PacBio          | HiPhase                         | PASS small variants and SVs (HiPhase license: PacBio data only) |
 | statistical phasing (optional)            | SHAPEIT4                        | flag `-statistical_phasing` |
-| haplotagging, phasing of indels and multi-allelic variants | BamHaplotag    |            |
+| haplotagging and phasing of indels and multi-allelic variants | BamHaplotag | ONT, PacBio with `-statistical_phasing` |
 
 The phasing method and a benchmark are described [here](longread_phasing.md).
 
