@@ -1917,7 +1917,7 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 							$cl = explode(" ", $column);
 							for ($i=0; $i < count($cl); ++$i) 
 							{
-								if($cl[$i]=="ref-dir:")
+								if($cl[$i]=="ref-dir:" || $cl[$i]=="--ref-dir")
 								{
 									$ref_file_path = strtolower($cl[$i + 1]);
 									break;
