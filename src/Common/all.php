@@ -11,6 +11,7 @@ require_once("genomics.php");
 require_once("ToolBase.php");
 require_once("Matrix.php");
 require_once("db.php");
+require_once("FastaIndex.php");
 
 //basic error_handler for all libraries, reports only E_USER_ERROR
 function basic_error_handler($level, $message, $file, $line, $context="")

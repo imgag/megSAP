@@ -260,33 +260,6 @@ check(chr_check("chrO",false), false);
 end_test();
 
 //##################################################################################
-start_test("get_ref_seq");
-
-check(get_ref_seq("GRCh38", "chr14", 57349540, 57349542), "AAT");
-check(get_ref_seq("GRCh38", "chr14", 57349543, 57349545), "GCC");
-check(get_ref_seq("GRCh38", "chr12", 12310000, 12310200), "CACCATGCCCGGCTGGTGGAGTTTTTTTAACCTAAAAATTTTACTTCTGTATTAACTTTATAGCACAAATATTTTCTTCATAATACGGATAATCCAGAGGGAAGTTCAAAAGTGAAACAGATGGAGGAAGGGCAGGGGAAAAGATGGTCCCTTGAATTGGGGAGAGTAGAAGGTCTCAGGGTCCCCATGTCATGGCTTCCC");
-
-// test caching
-check(get_ref_seq("GRCh38", "chr14", 57349540, 57349542, 100), "AAT");
-check(get_ref_seq("GRCh38", "chr14", 57349543, 57349545, 100), "GCC");
-check(get_ref_seq("GRCh38", "chr12", 12310000, 12310200, 100), "CACCATGCCCGGCTGGTGGAGTTTTTTTAACCTAAAAATTTTACTTCTGTATTAACTTTATAGCACAAATATTTTCTTCATAATACGGATAATCCAGAGGGAAGTTCAAAAGTGAAACAGATGGAGGAAGGGCAGGGGAAAAGATGGTCCCTTGAATTGGGGAGAGTAGAAGGTCTCAGGGTCCCCATGTCATGGCTTCCC");
-
-// test behavior at chr ends
-check(get_ref_seq("GRCh38", "chr1", 1, 10, 100), "NNNNNNNNNN");
-check(get_ref_seq("GRCh38", "chr1", 21, 30, 100), "NNNNNNNNNN");
-check(get_ref_seq("GRCh38", "chr1", 248956422, 248956422, 1000), "N");
-check(get_ref_seq("GRCh38", "chr1", 248956000, 248956000, 1000), "N");
-check(get_ref_seq("GRCh38", "chrX", 156030895, 156030895, 100000), "T");
-check(get_ref_seq("GRCh38", "chrX", 156030895, 156030895, 100000), "T");
-check(get_ref_seq("GRCh38", "chrX", 156030895, 156030895, 10), "T");
-check(get_ref_seq("GRCh38", "chrX", 156030895, 156030895, 0), "T");
-
-// test on non-local genome file
-check(get_ref_seq("GRCh38", "chr14", 57349540, 57349542, 0, false), "AAT");
-
-end_test();
-
-//##################################################################################
 start_test("load_system");
 
 $filename = data_folder()."/genomics_load_system.ini";
@@ -335,11 +308,13 @@ end_test();
 
 //##################################################################################
 start_test("gsvar_to_vcf");
-check(gsvar_to_vcf("GRCh38", "chr12",25368401,"T","A"),array("chr12",25368401,"T","A"));
-check(gsvar_to_vcf("GRCh38", "chr12",25368401,"TC","AG"),array("chr12",25368401,"TC","AG"));
-check(gsvar_to_vcf("GRCh38", "chr12",25368401,"TC","-"),array("chr12",25368400,"TTC","T"));
-check(gsvar_to_vcf("GRCh38", "chr12",25368401,"-","AG"),array("chr12",25368401,"G","GAG"));
-check(gsvar_to_vcf("GRCh38", "chr18",50207290,"A","GTGTGTG"),array("chr18",50207289,"TA","TGTGTGTG"));	
+$genome_fasta = genome_fasta("GRCh38");
+$genome_index = new FastaIndex($genome_fasta);
+check(gsvar_to_vcf($genome_index, "chr12",25368401,"T","A"),array("chr12",25368401,"T","A"));
+check(gsvar_to_vcf($genome_index, "chr12",25368401,"TC","AG"),array("chr12",25368401,"TC","AG"));
+check(gsvar_to_vcf($genome_index, "chr12",25368401,"TC","-"),array("chr12",25368400,"TTC","T"));
+check(gsvar_to_vcf($genome_index, "chr12",25368401,"-","AG"),array("chr12",25368401,"G","GAG"));
+check(gsvar_to_vcf($genome_index, "chr18",50207290,"A","GTGTGTG"),array("chr18",50207289,"TA","TGTGTGTG"));	
 end_test();
 
 //##################################################################################

@@ -85,8 +85,8 @@ while(!gzeof($h))
 	$tag = "{$chr}_{$pos}_{$ref}_{$alt}";
 	if (isset($infos[$tag]))
 	{
-		$score = $infos[$tag]['FINAL_AIDIVA_SCORE'];
-		$rank = $infos[$tag]['AIDIVA_RANK'];
+		$score = number_format($infos[$tag]['FINAL_AIDIVA_SCORE'], 3);
+		$rank = (int)$infos[$tag]['AIDIVA_RANK'];
 	}
 	
 	//add rank and score

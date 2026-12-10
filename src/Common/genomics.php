@@ -90,100 +90,6 @@ function rev_comp($input)
 }
 
 /**
-	@brief Returns a genomic reference sequence (1-based chromosomal coordinates).	
-
-	if $cache_size is greater than 0, the requested region is extended by the given number and cached for further function calls
-
-	@ingroup genomics
-*/
-function get_ref_seq($build, $chr, $start, $end, $cache_size=0, $use_local_data=true)
-{
-	// init vars for cache:
-	static $cache_build = null;
-	static $cache_chr = null;
-	static $cache_start = null;
-	static $cache_end = null;
-	static $cache_sequence = null;
-
-	//fix chromosome for GRCh37
-	if ($chr=="chrM") $chr = "chrMT";
-
-	if ($cache_size > 0)
-	{
-		if ($end < $start)
-		{
-			// report invalid chr position
-			trigger_error("Error: Invalid chromosomal range {$chr}:{$start}-{$end} given for get_ref_seq()!", E_USER_ERROR);
-		}
-		// check if interval is in cache
-		if ($build == $cache_build && $chr == $cache_chr && $start > $cache_start && $end < $cache_end)
-		{
-			// interval in cache -> return sequence from cache
-			return substr($cache_sequence, $start - $cache_start, $end - $start + 1);
-		}
-		else
-		{
-			// interval not in cache -> create new cache
-			$cache_build = $build;
-			$cache_chr = $chr;
-			$cache_start = max($start - $cache_size, 1);
-			$cache_end = $end + $cache_size;
-
-			// get sequence
-			$output = [];
-			list($output, $stderr, $ret) = execApptainer("samtools", "samtools faidx", genome_fasta($build, $use_local_data)." $chr:{$cache_start}-{$cache_end}", [genome_fasta($build, $use_local_data)], []);
-
-			if ($ret!=0)
-			{
-				trigger_error("Error in get_ref_seq: ".implode("\n\t", $stderr), E_USER_ERROR);
-			}
-			elseif (!empty(array_filter($stderr)))
-			{
-				trigger_error("Warning in get_ref_seq: ".implode("\n\t", $stderr), E_USER_WARNING);
-			}
-
-			// check if chr range exceeds chr end:
-			if (starts_with($output[0], "[faidx] Truncated sequence:"))
-			{
-				//skip warning
-				$cache_sequence = trim(implode("", array_slice($output, 2)));
-				// correct cached end position, if cache exceeds chr end
-				$cache_end = $cache_start + strlen($cache_sequence);
-			}
-			else
-			{
-				$cache_sequence = trim(implode("", array_slice($output, 1)));
-			}
-
-			// return requested interval
-			return substr($cache_sequence, $start - $cache_start, $end - $start + 1);
-		}
-	}
-	else
-	{
-		// run without caching
-
-		//get sequence
-		$output = [];
-		$genome = genome_fasta($build, $use_local_data);
-		list($output, $stderr, $ret) = execApptainer("samtools", "samtools faidx", "{$genome} {$chr}:{$start}-{$end}", [$genome], []);
-
-		if ($ret!=0)
-		{
-			trigger_error("Error in get_ref_seq: ".implode("\n\t", $stderr), E_USER_ERROR);
-		}
-		elseif (!empty(array_filter($stderr)))
-		{
-			trigger_error("Warning in get_ref_seq: ".implode("\n\t", $stderr), E_USER_WARNING);
-		}
-
-		return implode("", array_slice($output, 1));
-	}
-	
-	
-}
-
-/**
 	@brief Returns the two bases (array) from IUPAC one base code.
 	@ingroup genomics
 */
@@ -581,7 +487,7 @@ function updateNormalSample(&$db_conn, $ps_tumor, $ps_normal, $overwrite = false
 }
 
 //Convert variant in GSvar format to VCF format.
-function gsvar_to_vcf($build, $chr, $start, $ref, $obs, $chr_seq=null)
+function gsvar_to_vcf($genome_index, $chr, $start, $ref, $obs)
 {
 	$ref = trim($ref,"-");
 	$obs = trim($obs,"-");
@@ -590,42 +496,21 @@ function gsvar_to_vcf($build, $chr, $start, $ref, $obs, $chr_seq=null)
 	$extra1 = "";
 	if(strlen($ref)==0 && strlen($obs)>=1) // simple insertion - add prefix
 	{
-		if (is_null($chr_seq))
-		{
-			$extra1 = get_ref_seq($build, $chr, $start, $start);
-		}
-		else
-		{
-			$extra1 = $chr_seq[$start];
-		}
+
+		$extra1 = $genome_index->base($chr, $start);
 	}
 	else if(strlen($ref)>=1 && strlen($obs)==0) // simple deletion - correct start and add prefix
 	{
 		$start -= 1;
-		if (is_null($chr_seq))
-		{
-			$extra1 = get_ref_seq($build, $chr, $start, $start);
-		}
-		else
-		{
-			$extra1 = $chr_seq[$start];
-		}
+		$extra1 = $genome_index->base($chr, $start);
 	}
 	else if (strlen($ref)==strlen($obs)) //SNP or MNP - nothing to do
 	{
-		
 	}
 	else if(strlen($ref)>1 || strlen($obs)>1) // complex indel - correct start and add prefix
 	{
 		$start -= 1;
-		if (is_null($chr_seq))
-		{
-			$extra1 = get_ref_seq($build, $chr, $start, $start);
-		}
-		else
-		{
-			$extra1 = $chr_seq[$start];
-		}
+		$extra1 = $genome_index->base($chr, $start);
 	}
 
 	// combine all information

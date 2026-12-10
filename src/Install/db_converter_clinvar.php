@@ -50,7 +50,9 @@ print "##INFO=<ID=DETAILS,Number=.,Type=String,Description=\"ClinVar disease/sig
 print "#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO\n";
 
 $debug = false;
-
+$genome_fasta = genome_fasta("GRCh38", false);
+$genome_index = new FastaIndex($genome_fasta);
+		
 //reduce/reformat info
 $in = fopen2("php://stdin", "r");
 while(!feof($in))
@@ -87,7 +89,7 @@ while(!feof($in))
 	if ((strlen($ref)>1 || strlen($alt)>1) && strlen($ref)!=strlen($alt) && $ref[0]!=$alt[0])
 	{
 		$pos -= 1;
-		$base = get_ref_seq("GRCh38", $chr, $pos, $pos, 0, false);
+		$base = $genome_index->base($chr, $pos);
 		$ref = $base.$ref;
 		$alt = $base.$alt;
 	}

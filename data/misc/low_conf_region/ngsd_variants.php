@@ -6,6 +6,9 @@ $type = $argv[1];
 
 $db = DB::getInstance("NGSD");
 
+$genome_fasta = genome_fasta("GRCh38");
+$genome_index = new FastaIndex($genome_fasta);
+
 print "##fileformat=VCFv4.1\n";
 print "##INFO=<ID=BLA,Number=.,Type=String,Description=\"bla\">\n";
 print "#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO\n";
@@ -27,14 +30,14 @@ foreach($res as $row)
 	$obs = $row['obs'];
 	if ($ref=='-') //insertion
 	{
-		$base = get_ref_seq("GRCh38", $chr, $pos, $pos);
+		$base = $genome_index->base($chr, $pos);
 		$ref = $base;
 		$obs = $base.$obs;
 	}
 	else if ($obs=='-') //deletion
 	{
 		$pos -= 1;
-		$base = get_ref_seq("GRCh38", $chr, $pos, $pos);
+		$base = $genome_index->base($chr, $pos);
 		$obs = $base;
 		$ref = $base.$ref;
 	}

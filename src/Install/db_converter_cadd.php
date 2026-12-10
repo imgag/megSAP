@@ -20,11 +20,14 @@ $in_fp = fopen2($in, "r");
 if ($out == "") $out = "php://stdout";
 $out_fp = fopen2($out, "w");
 
+$genome_fasta = genome_fasta($build, false);
+$genome_index = new FastaIndex($genome_fasta);
+	
 // write VCF header
 fwrite($out_fp, "##fileformat=VCFv4.2\n");
 fwrite($out_fp, "##fileDate=".date("Ymd")."\n");
 fwrite($out_fp, "##source={$in}\n");
-fwrite($out_fp, "##reference=".genome_fasta($build, false)."\n");
+fwrite($out_fp, "##reference=$genome_fasta\n");
 fwrite($out_fp, "##INFO=<ID=CADD,Number=1,Type=Float,Description=\"CADD PHRED score of this variant.\">\n");
 fwrite($out_fp, "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n");
 
@@ -56,7 +59,7 @@ while(!feof($in_fp))
 		$pos -= 1;
 
 		// get previous base
-		$prev_base = get_ref_seq($build, $chr, $pos, $pos, 100000, false);
+		$prev_base = $genome_index->base($chr, $pos);
 
 		// remove last base and add base in front:
 		$ref = $prev_base.substr($ref, 0, -1);

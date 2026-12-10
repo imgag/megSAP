@@ -38,6 +38,7 @@ if (isset($pgs))
 	$out_h = fopen2($temp_file, "w");
 	fwrite($out_h, "##fileformat=VCFv4.2\n");
 	fwrite($out_h, "##fileDate=".date("Ymd")."\n");
+	$genome_index = new FastaIndex($genome_fasta);
 
 	//parse input and convert
 	$header_parsed = false;
@@ -167,7 +168,7 @@ if (isset($pgs))
 			$pos = $data_line[$pos_idx];
 			$rsid = ($rsid_idx === false)?".":$data_line[$rsid_idx];
 			$other = $data_line[$other_idx];
-			$ref = get_ref_seq($build, $chr, $pos, intval($pos) + (strlen($other)-1), 0, ($build=="GRCh38"));
+			$ref = $genome_index->range($chr, $pos, $pos + strlen($other)-1);
 			$alt = $data_line[$effect_idx];
 
 			//fix insertions:

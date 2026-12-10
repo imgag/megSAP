@@ -7,9 +7,8 @@ function aidiva_gsvar2tsv($in, $out)
 	$af_cutoff = 0.01;
 	
 	$genome_fa = genome_fasta("GRCh38", true);
-	$last_chr = "";
-	$chr_seq = "";
-	
+	$genome_index = new FastaIndex($genome_fa);
+
 	//write output header
 	$ho = fopen($out, "w");
 	fputs($ho, "#CHROM\tPOS\tREF\tALT\tFILTER\tIS_INDEL\tAllele\tConsequence\tIMPACT\tSYMBOL\tALPHA_MISSENSE_SCORE\tCADD_PHRED\tREVEL\tphyloP_vertebrate\toe_lof\tHIGH_IMPACT\tGT\tMAX_AF\tSpliceAI\tAIDIVA_SCORE\n");
@@ -94,22 +93,22 @@ function aidiva_gsvar2tsv($in, $out)
 				if ($parts2[3]=="HIGH")
 				{
 					$max = $parts2;
-					$max_impact = "HIGH";
+					$max_im = "HIGH";
 				}
 				if ($parts2[3]=="MODERATE" && $max_im!="HIGH")
 				{
 					$max = $parts2;
-					$max_impact = "MODERATE";
+					$max_im = "MODERATE";
 				}
 				if ($parts2[3]=="LOW" && $max_im!="HIGH" && $max_im!="MODERATE")
 				{
 					$max = $parts2;
-					$max_impact = "MODERATE";
+					$max_im = "MODERATE";
 				}
 				if ($parts2[3]=="MODIFIER" && $max_im=="MODIFIER")
 				{
 					$max = $parts2;
-					$max_impact = "MODERATE";
+					$max_im = "MODERATE";
 				}
 			}
 			list($symbol, $transcript, $consequence, $impact) = $max;
@@ -123,16 +122,8 @@ function aidiva_gsvar2tsv($in, $out)
 		$alphamissense = $parts[$i_alphamissense];
 		$aidiva = $parts[$i_aidiva];
 		
-		//cache chromosome sequence to speed up GSvar to VCF conversion
-		if ($last_chr!=$chr)
-		{
-			list($stdout) = execApptainer("samtools", "samtools faidx -n 0", "$genome_fa $chr", [$genome_fa]);
-			$chr_seq = trim($stdout[1]);
-			$last_chr = $chr;
-		}
-		
 		//convert GSvar variant format to VCF format
-		list($chr, $pos, $ref, $alt) = gsvar_to_vcf("GRCh38", $chr, $start, $ref, $obs, $chr_seq);
+		list($chr, $pos, $ref, $alt) = gsvar_to_vcf($genome_index, $chr, $start, $ref, $obs);
 		
 		//is indel?
 		$is_indel = strlen($ref)>1 || strlen($alt)>1 ? "1" : "0";
@@ -269,22 +260,22 @@ function aidiva_vcf2tsv($in, $out)
 					if ($parts[2]=="HIGH")
 					{
 						$max = $parts;
-						$max_impact = "HIGH";
+						$max_im = "HIGH";
 					}
 					if ($parts[2]=="MODERATE" && $max_im!="HIGH")
 					{
 						$max = $parts;
-						$max_impact = "MODERATE";
+						$max_im = "MODERATE";
 					}
 					if ($parts[2]=="LOW" && $max_im!="HIGH" && $max_im!="MODERATE")
 					{
 						$max = $parts;
-						$max_impact = "MODERATE";
+						$max_im = "MODERATE";
 					}
 					if ($parts[2]=="MODIFIER" && $max_im=="MODIFIER")
 					{
 						$max = $parts;
-						$max_impact = "MODERATE";
+						$max_im = "MODERATE";
 					}
 				}
 				list($allele, $consequence, $impact, $symbol) = $max;
@@ -368,6 +359,5 @@ function aidiva_results($filename, $cols)
 	
 	return $output;
 }
-
 
 ?>
