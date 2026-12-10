@@ -1680,6 +1680,31 @@ function annotate_gsvar_by_gene(&$gsvar, $annotation_f, $key, $column, $column_n
 	$gsvar->addCol($genes, $column_name, $column_description);
 }
 
+// Extracts the reference/index argument from a BWA command recorded in a SAM header.
+function bwa_reference_path($command_line)
+{
+	preg_match_all("~(?:[^\s\"']+|\"[^\"]*\"|'[^']*')+~", $command_line, $matches);
+	$args = $matches[0];
+
+	// BWA and BWA-MEM2 mem options that consume a value, including attached values.
+	$value_options = "kcvsrtRABOEUwLdTQDmINofWxGhyKXHFz";
+	for ($i=2; $i<count($args); ++$i)
+	{
+		$arg = trim($args[$i], "\"'");
+		if ($arg==="--")
+		{
+			return isset($args[$i+1]) ? trim($args[$i+1], "\"'") : "";
+		}
+		if (!starts_with($arg, "-")) return $arg;
+		if ($args[1]!=="mem") return "";
+
+		$value_option = strpbrk($arg, $value_options);
+		if ($value_option!==false && strlen($value_option)===1) ++$i;
+	}
+
+	return "";
+}
+
 //checks that the genome build of a BAM, VCF (small variants or SVs) or TSV (CNVs) matches the expected build.
 //If genome cannot be determined, a E_USER_NOTICE is triggered and 0 is returned.
 //If the genome matches 1 is returned.
@@ -1696,14 +1721,14 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 	//BAM file
 	if (ends_with($filename, ".bam") || ends_with($filename, ".cram"))
 	{
-		$samtools_command = execApptainer("samtools", "samtools view", "-H $filename", [$filename], [], true);
-		list($stdout) = exec2("{$samtools_command} | egrep '^@PG'");
+		list($stdout) = execApptainer("samtools", "samtools view", "-H ".escapeshellarg($filename), [$filename]);
 		foreach($stdout as $line)
 		{
 			$split_line = explode("\t", trim($line));
-			if ($split_line[0] == "@PG")
+			if ($split_line[0] == "@PG" && isset($split_line[1]))
 			{
-				if (($split_line[1] == "ID:bwa") || ($split_line[1] == "ID:bwa-mem2"))
+				if (in_array("ID:bwa", $split_line, true) || in_array("ID:bwa-mem2", $split_line, true)
+					|| in_array("PN:bwa", $split_line, true) || in_array("PN:bwa-mem2", $split_line, true))
 				{
 					$build = "";
 					// parse genome build from bwa command line
@@ -1711,7 +1736,7 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 					{
 						if (starts_with($column, "CL:"))
 						{
-							$ref_file_path = explode(" ", $column)[2];
+							$ref_file_path = bwa_reference_path(substr($column, 3));
 							$build = basename($ref_file_path, ".fa");
 							break;
 						}
@@ -1815,6 +1840,7 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 				else if	($split_line[1] == "ID: DRAGEN SW build") //DRAGEN on NovaSeqX+: Genome has to be stripped from the command line
 				{
 					$build = "";
+					$ref_file_path = "";
 					// parse genome build from bwa command line
 					foreach($split_line as $column)
 					{
@@ -1845,75 +1871,41 @@ function check_genome_build($filename, $build_expected, $throw_error = true)
 		}
 	}
 	
-	//small variants and unannotated structural variants
-	if (ends_with($filename, ".vcf.gz") || ends_with($filename, ".vcf"))
+	// Build metadata for the text formats is in the leading header.
+	$has_reference_header = ends_with($filename, ".vcf") || ends_with($filename, ".vcf.gz") || ends_with($filename, ".bedpe");
+	$has_build_header = ends_with($filename, ".GSvar") || ends_with($filename, ".GSvar.gz") || ends_with($filename, ".tsv");
+	if ($has_reference_header || $has_build_header)
 	{
-		$cat_command = ends_with($filename, ".gz") ? "zcat" : "cat";
-		list($stdout, $stderr, $exit_code) = exec2("$cat_command $filename | egrep '^##reference='", false);
-		if ($exit_code==0)
+		$handle = gzopen2($filename, "r");
+		while (($raw_line = gzgets($handle))!==false)
 		{
-			foreach($stdout as $line)
+			$line = nl_trim($raw_line);
+			if ($line==="") continue;
+			if (!starts_with($line, "##")) break;
+
+			if ($has_build_header && starts_with($line, "##GENOME_BUILD="))
 			{
-				list(, $fasta) = explode("=", strtolower($line));
+				$builds[] = substr($line, strlen("##GENOME_BUILD="));
+			}
+			else if ($has_reference_header && starts_with($line, "##reference="))
+			{
+				$fasta = strtolower(substr($line, strlen("##reference=")));
 				if (ends_with($fasta, ".fa"))
 				{
 					$builds[] = basename($fasta, ".fa");
 				}
-				else if (contains($fasta, "/{$build_expected}/")) //special handling for Dragen e.g. file://staging/genomes/GRCh38/dragen/reference.bin
+				else if (contains($fasta, "/{$build_expected}/")) // DRAGEN records the build in the reference directory.
 				{
 					$builds[] = $build_expected;
 				}
 			}
 		}
-	}
-		
-	//GSvar
-	if (ends_with($filename, ".GSvar") || ends_with($filename, ".GSvar.gz"))
-	{
-		list($stdout, $stderr, $exit_code) = exec2("zgrep -e '^##GENOME_BUILD=' $filename", false);
-		if ($exit_code==0)
+		$read_failed = $raw_line===false && !gzeof($handle);
+		gzclose($handle);
+		if ($read_failed)
 		{
-			foreach($stdout as $line)
-			{
-				list(, $name) = explode("=", $line);
-				$builds[] = $name;
-			}
-		}
-	}
-	
-	//CNVs file
-	if (ends_with($filename, ".tsv"))
-	{
-		list($stdout, $stderr, $exit_code) = exec2("egrep '^##GENOME_BUILD=' $filename", false);
-		if ($exit_code==0)
-		{
-			foreach($stdout as $line)
-			{
-				list(, $name) = explode("=", $line);
-				$builds[] = $name;
-			}
-		}
-	}
-	
-	//structural variants (annotated)
-	if (ends_with($filename, ".bedpe"))
-	{
-		list($stdout, $stderr, $exit_code) = exec2("cat $filename | egrep '^##reference='", false);
-		if ($exit_code==0)
-		{
-			foreach($stdout as $line)
-			{
-				list(, $fasta) = explode("=", strtolower($line));
-				
-				if (ends_with($fasta, ".fa"))
-				{
-					$builds[] = basename2($fasta, ".fa");
-				}
-				else if (contains($fasta, "/{$build_expected}/")) //special handling for Dragen e.g. file:///staging/human/reference/GRCh38/dragen/ file:///usr/local/illumina/install/genomes/GRCh38/DRAGEN/10 file:///staging/genomes/GRCh38/dragen44/
-				{
-					$builds[] = $build_expected;
-				}
-			}
+			trigger_error("Could not read the genome build header in file '$filename'!", E_USER_WARNING);
+			return 0;
 		}
 	}
 	

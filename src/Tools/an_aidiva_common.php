@@ -1,7 +1,17 @@
 <?php 
 
-//creates input TSV for aiDIVA from a GSvar file. Returns the number of variants in the TSV.
-function aidiva_gsvar2tsv($in, $out)
+function aidiva_check_output_path($in, $out)
+{
+	$input_path = realpath($in);
+	$output_path = realpath($out);
+	if ($input_path===$output_path )
+	{
+		throw new InvalidArgumentException("Input and output must be different files: '$in' and '$out'.");
+	}
+}
+
+// Creates the aiDIVA input TSV, records changed variant keys, and returns the variant count.
+function aidiva_gsvar2tsv($in, $out, &$variant_keys = [])
 {
 	$c_vars = 0;
 	$af_cutoff = 0.01;
@@ -122,8 +132,11 @@ function aidiva_gsvar2tsv($in, $out)
 		$alphamissense = $parts[$i_alphamissense];
 		$aidiva = $parts[$i_aidiva];
 		
-		//convert GSvar variant format to VCF format
+		//Record key changes so results can be matched against the original GSvar rows.
+		$gsvar_key = "{$chr}_{$start}_{$ref}_{$obs}";
 		list($chr, $pos, $ref, $alt) = gsvar_to_vcf($genome_index, $chr, $start, $ref, $obs);
+		$result_key = "{$chr}_{$pos}_{$ref}_{$alt}";
+		if ($gsvar_key!==$result_key) $variant_keys[$gsvar_key] = $result_key;
 		
 		//is indel?
 		$is_indel = strlen($ref)>1 || strlen($alt)>1 ? "1" : "0";
