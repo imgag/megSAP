@@ -98,44 +98,30 @@ a local image during a failed download attempt.
 
 ## Reference preparation
 
-The comparison requires the same no-alt GRCh38 FASTA used for the bwa-mem2
+The comparison requires the same GRCh38 FASTA used for the bwa-mem2
 baseline, including masking and contig naming. Minibwa requires two additional
 files beside the FASTA:
 
 - `GRCh38.fa.l2b`: encoded reference sequence.
 - `GRCh38.fa.mbw`: BWT and sampled suffix array.
 
-Existing bwa-mem2 indexes are not compatible with minibwa.
+Existing bwa-mem2 indexes are not compatible with minibwa. Thus, the selected FASTA must have
+the minibwa indexes beside it.
 
-For isolated testing, an unchanged copy of the prepared FASTA can be indexed
-in a separate directory. Keeping the filename `GRCh38.fa` allows the existing
-genome-build detection to identify the reference. The active configuration
-can select this copy explicitly:
-
-```ini
-genome_fasta_override = "/path/to/reference/GRCh38.fa"
-```
-
-Without an override, `genome_fasta()` may prefer a FASTA on
-`/mnt/genome_ramdrive/` or in the local data cache. The selected FASTA must have
-the minibwa indexes beside it. A regular FASTA copy avoids bind-mount problems
-caused by symlinks resolving to a different directory from the index files.
-
-Example indexing command:
+Here is the indexing command:
 
 ```bash
 php src/Install/index_genome.php \
   -in /path/to/reference/GRCh38.fa \
   -threads 8 \
-  --conf /path/to/settings.minibwa.ini
+  --conf /path/to/settings.ini
 ```
 
-Here `settings.minibwa.ini` must explicitly set `short_read_aligner = minibwa`.
-With BWA-MEM2 selected, the same script instead creates BWA-MEM2 indexes.
-To prepare both, run it once with each complete configuration against the same
-prepared FASTA. The index formats have different filenames and can coexist.
-Prepare/mask the FASTA before generating the two sets; if the FASTA changes,
-rebuild both sets. Do not index or remask a reference being used by running jobs.
+Here `settings.ini` must explicitly set `short_read_aligner = minibwa`.
+With BWA-MEM2 selected, the same script instead creates BWA-MEM2 indexes. 
+The index formats have different filenames and can coexist.
+Prepare/mask the FASTA before generating the indexes; if the FASTA changes,
+rebuild the indexes. Do not index or remask a reference being used by running jobs.
 
 Standard minibwa indexing requires over 50 GB RAM for a human genome. The
 `-low_mem` option selects the slower BWT-SW index builder when memory is limited.
