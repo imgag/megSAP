@@ -7,8 +7,8 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../src/Common/genomics.php")
 $name = "mapping_bwa";
 start_test($name);
 
-//These reference BAMs were generated with BWA-MEM2, regardless of the active aligner.
-$config = short_read_aligner_test_config(["short_read_aligner" => "bwa-mem2"]);
+//Use the repository settings and compare against the existing expected BAMs.
+$config = repository_basedir()."settings.ini";
 $GLOBALS["path_ini"] = $config;
 $config_arg = " --conf ".escapeshellarg($config);
 
