@@ -12,6 +12,7 @@ $parser = new ToolBase("an_aidiva", "Annotates a VCF file with aiDIVA score (ind
 $parser->addInfile("in",  "Input file in VCF or VCF.GZ format.", false);
 $parser->addOutfile("out", "Output file in VCF format.", false);
 extract($parser->parse($argv));
+aidiva_check_output_path($in, $out);
 
 //convert VCF to input TSV
 $tsv_in = $parser->tempFile(".tsv");
@@ -36,6 +37,7 @@ if ($c_vars>0)
 //annotate aiDIVA scores to VCF
 $ho = fopen($out, "w");
 $h = gzopen2($in, "r");
+$aidiva_header_seen = false;
 while(!gzeof($h))
 {
 	$line = nl_trim(gzgets($h));
@@ -43,7 +45,12 @@ while(!gzeof($h))
 	
 	if($line[0]=="#")
 	{
-		if (!starts_with($line, "##"))
+		if (starts_with($line, "##INFO=<ID=AIDIVA,"))
+		{
+			if ($aidiva_header_seen) continue;
+			$aidiva_header_seen = true;
+		}
+		if (!$aidiva_header_seen && starts_with($line, "#CHROM\t"))
 		{
 			fputs($ho, "##INFO=<ID=AIDIVA,Number=1,Type=Float,Description=\"aiDIVA pathogenicity score (independent of phenotype).\">\n");
 		}
@@ -56,7 +63,14 @@ while(!gzeof($h))
 	$tag = "{$chr}_{$pos}_{$ref}_{$alt}";
 	if (isset($scores[$tag]))
 	{
-		$parts[7] .= ";AIDIVA=".number_format($scores[$tag]['AIDIVA_SCORE'], 3);
+		$info = [];
+		foreach (explode(";", $parts[7]) as $entry)
+		{
+			if ($entry==="" || $entry==="." || $entry==="AIDIVA" || starts_with($entry, "AIDIVA=")) continue;
+			$info[] = $entry;
+		}
+		$info[] = "AIDIVA=".number_format($scores[$tag]['AIDIVA_SCORE'], 3, ".", "");
+		$parts[7] = implode(";", $info);
 	}
 	fputs($ho, implode("\t", $parts)."\n");
 }

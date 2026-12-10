@@ -14,12 +14,14 @@ $parser->addOutfile("out", "Output file in GSvar file.", false);
 $parser->addString("hpo_list", "Comma-speparated list of HPO terms: HP:XXXXXX,HP:XXXXXX", false);
 $parser->addInt("threads", "Number of threads to use.", true, 4);
 extract($parser->parse($argv));
+aidiva_check_output_path($in, $out);
 
 //convert GSVar to input TSV
 print "Creating input TSV\n";
 $time_start = microtime(true);
 $tsv_in = $parser->tempFile(".tsv");
-$c_vars = aidiva_gsvar2tsv($in, $tsv_in);
+$variant_keys = [];
+$c_vars = aidiva_gsvar2tsv($in, $tsv_in, $variant_keys);
 
 print "  variants count in aiDIVA input TSV: $c_vars\n";
 print "  took ".time_readable(microtime(true)-$time_start)."\n";
@@ -36,7 +38,8 @@ if ($c_vars>0)
 	
 	//run aiDIVA
 	$out_prefix = $parser->tempFolder()."/out";
-	$parser->execApptainer("aidiva", "python3", "/opt/aidiva_local/aidiva/run_aidiva-rf.py --in_data $tsv_in --config $config --out_prefix $out_prefix --hpo_list $hpo_list --threads $threads", [$model]);
+	$hpo_arg = escapeshellarg($hpo_list);
+	$parser->execApptainer("aidiva", "python3", "/opt/aidiva_local/aidiva/run_aidiva-rf.py --in_data $tsv_in --config $config --out_prefix $out_prefix --hpo_list $hpo_arg --threads $threads", [$model]);
 	print "  took ".time_readable(microtime(true)-$time_start)."\n";
 	$time_start = microtime(true);
 	
@@ -81,8 +84,9 @@ while(!gzeof($h))
 	//get rank and score
 	$score = "";
 	$rank = "";
-	list($chr, $pos, $id, $ref, $alt) = $parts;
-	$tag = "{$chr}_{$pos}_{$ref}_{$alt}";
+	list($chr, $start, $end, $ref, $obs) = $parts;
+	$tag = "{$chr}_{$start}_{$ref}_{$obs}";
+	if (isset($variant_keys[$tag])) $tag = $variant_keys[$tag];
 	if (isset($infos[$tag]))
 	{
 		$score = number_format($infos[$tag]['FINAL_AIDIVA_SCORE'], 3);
