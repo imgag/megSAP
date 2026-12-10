@@ -604,7 +604,7 @@ if (in_array("vc", $steps))
 					$format = explode(":", $parts[8]);
 					$sample = explode(":", $parts[9]);
 					$sample = array_combine($format, $sample);
-					if (isset($sample['DP']) && isset($sample['AF']))
+					if (isset($sample['DP']) && isset($sample['AF']) && ($sample['AF'] != ".")) //keep targeted calls without AF
 					{
 						if($sample['DP'] * $sample['AF']<2.9) continue; //not 3 because of rounding errors
 					}
