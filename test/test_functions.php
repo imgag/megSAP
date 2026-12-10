@@ -43,6 +43,61 @@ check(bound(2.0,0.0,1.0), 1.0);
 
 end_test();
 
+
+//##################################################################################
+start_test("redact_url_credentials");
+
+//standard proxy authentication
+check(redact_url_credentials("http://user:password@proxy:8080"), "http://[REDACTED]@proxy:8080");
+
+//HTTPS and URL-encoded credentials
+check(redact_url_credentials("https://user:p%40ss%3Aword@proxy:8080"), "https://[REDACTED]@proxy:8080");
+
+//special characters in password
+check(redact_url_credentials("http://user:pass+word@proxy:8080"), "http://[REDACTED]@proxy:8080");
+
+//username without password
+check(redact_url_credentials("http://user@proxy:8080"), "http://[REDACTED]@proxy:8080");
+
+//SOCKS proxy
+check(redact_url_credentials("socks5://user:password@proxy:1080"), "socks5://[REDACTED]@proxy:1080");
+
+//URL without credentials
+check(redact_url_credentials("http://proxy:8080"), "http://proxy:8080");
+
+//preserve URL path and query
+check(redact_url_credentials("https://user:pass@example.com/path?q=1"), "https://[REDACTED]@example.com/path?q=1");
+
+//environment dictionary in external tool output
+check(redact_url_credentials("'http_proxy': 'http://user:pass@proxy:8080'"), "'http_proxy': 'http://[REDACTED]@proxy:8080'");
+
+//multiple URLs in one message
+check(redact_url_credentials("http://u:p@proxy1 https://u:p@proxy2"), "http://[REDACTED]@proxy1 https://[REDACTED]@proxy2");
+
+//do not redact email addresses
+check(redact_url_credentials("Contact: user@example.com"), "Contact: user@example.com");
+
+//do not redact @ in URL paths or queries
+check(redact_url_credentials("https://example.com/user@domain"), "https://example.com/user@domain");
+check(redact_url_credentials("https://example.com/?email=user@example.com"), "https://example.com/?email=user@example.com");
+
+//already redacted URL
+check(redact_url_credentials("http://[REDACTED]@proxy:8080"), "http://[REDACTED]@proxy:8080");
+
+//unrelated log messages
+check(redact_url_credentials("Execution time: 6h 7m 29s"), "Execution time: 6h 7m 29s");
+
+//empty input
+check(redact_url_credentials(""), "");
+
+//apostrophe in password
+check(redact_url_credentials("http://user:pa'ss@proxy:8080"), "http://[REDACTED]@proxy:8080");
+
+//uppercase URL scheme
+check(redact_url_credentials("HTTPS://user:password@proxy:8080"), "HTTPS://[REDACTED]@proxy:8080");
+
+end_test();
+
 //##################################################################################
 start_test("allele_count");
 check(allele_count(data_folder()."/allele_count_in.bam","chr1",31905889),array("C"=>0, "T"=>0, "A"=>263, "G"=>0, "*"=>110));
