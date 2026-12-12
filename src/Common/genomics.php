@@ -2655,6 +2655,46 @@ function vcf_add_missing_contigs($build, $filename)
 	}
 }
 
+//removes phasing information from all samples of a VCF file: phased genotypes are converted to unphased genotypes and the PS entry is removed from FORMAT and sample columns
+function vcf_unphase($in, $out)
+{
+	$h_in = gzopen2($in, "r");
+	$h_out = fopen2($out, "w");
+	while(!gzeof($h_in))
+	{
+		$line = nl_trim(gzgets($h_in));
+		if ($line=="") continue;
+
+		if ($line[0]!="#")
+		{
+			$parts = explode("\t", $line);
+			if (count($parts)>9)
+			{
+				$format = explode(":", $parts[8]);
+				$i_gt = array_search("GT", $format);
+				$i_ps = array_search("PS", $format);
+				if ($i_ps!==false)
+				{
+					unset($format[$i_ps]);
+					$parts[8] = implode(":", $format);
+				}
+				for ($i=9; $i<count($parts); ++$i)
+				{
+					$values = explode(":", $parts[$i]);
+					if ($i_gt!==false && isset($values[$i_gt])) $values[$i_gt] = strtr($values[$i_gt], "|", "/");
+					if ($i_ps!==false) unset($values[$i_ps]);
+					$parts[$i] = implode(":", $values);
+				}
+				$line = implode("\t", $parts);
+			}
+		}
+
+		fwrite($h_out, $line."\n");
+	}
+	gzclose($h_in);
+	fclose($h_out);
+}
+
 
 //returns the AA range for a HGVS.p string like 'p.Gly105Arg'. Returns null if no position is contained.
 function get_aa_range($hgvs)

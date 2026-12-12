@@ -66,7 +66,11 @@ Phasing (step `ph`) is performed using these tools:
 
 | step                                      | tool                            | comments   |
 |-------------------------------------------|---------------------------------|------------|
-| phasing                                   | longphase                       |            |
+| phasing (read-based phase blocks)         | longphase                       | PASS SNVs, SVs and 5mC |
+| statistical phasing (optional)            | SHAPEIT4                        | flag `-statistical_phasing` |
+| haplotagging and phasing of indels        | BamHaplotag                     |            |
+
+The phasing method and a benchmark are described [here](longread_phasing.md).
 
 
 A complete list of all tools and databases used in megSAP including version and when they were last updated can be found [here](development/update_overview.md).

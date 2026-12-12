@@ -1,0 +1,16 @@
+##fileformat=VCFv4.2
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	100	.	A	G	30	PASS	.	GT:PS	0|1:100
+chr1	200	.	C	T	30	PASS	.	GT:PS	1|0:100
+chr1	300	.	G	A	30	PASS	.	GT:PS	0|1:100
+chr1	400	.	T	C	30	PASS	.	GT	1/1
+chr1	1000	.	A	C	30	PASS	.	GT:PS	1|0:100
+chr1	1100	.	G	T	30	PASS	.	GT:PS	1|0:100
+chr1	1200	.	C	G	30	PASS	.	GT:PS	0|1:100
+chr1	2000	.	A	T	30	PASS	.	GT:PS	0|1:2000
+chr1	2100	.	T	A	30	PASS	.	GT:PS	1|0:2000
+chr2	50	.	A	G	30	PASS	.	GT:PS	0|1:50
+chr2	60	.	C	T	30	PASS	.	GT:PS	0|1:50
+chr2	70	.	G	C	30	PASS	.	GT	0/1

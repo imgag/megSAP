@@ -572,6 +572,15 @@ check_file($out, data_folder()."/add_missing_contigs_to_vcf_out_grch38.vcf", tru
 end_test();
 
 //##################################################################################
+start_test("vcf_unphase");
+
+$out = output_folder()."/vcf_unphase_out.vcf";
+vcf_unphase(data_folder()."/vcf_unphase_in.vcf", $out);
+check_file($out, data_folder()."/vcf_unphase_out.vcf", true);
+
+end_test();
+
+//##################################################################################
 start_test("vcf_sort_comments");
 
 $comments = array(
