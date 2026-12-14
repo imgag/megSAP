@@ -70,7 +70,7 @@ All columns use the same reads (42.8x, read N50 14.6 kb), small variants called 
 
 ### PacBio HiFi
 
-All columns use the same reads (31.8x). hifi-human-wgs uses its own variant calls (DeepVariant 1.10); the other megSAP columns phase megSAP DeepVariant 1.9 call sets. *LongPhase* phases PacBio with the ONT method of PR #608 (LongPhase and BamHaplotag) instead of HiPhase. *PR #608, DV 1.10* is PR #608 with DeepVariant 1.10 calls.
+All columns use the same reads (31.8x). hifi-human-wgs uses its own variant calls (DeepVariant 1.10); the other megSAP columns phase megSAP DeepVariant 1.9 call sets. *PR #608* phases with HiPhase only. *LongPhase* phases PacBio with the ONT method of PR #608 (LongPhase and BamHaplotag) instead of HiPhase. *PR #608, DV 1.10* is HiPhase with DeepVariant 1.10 calls.
 
 | | hifi-human-wgs | megSAP 2026_06-86 | PR #608 | PR #608 + SHAPEIT4 | LongPhase | PR #608, DV 1.10 |
 |---|---|---|---|---|---|---|
