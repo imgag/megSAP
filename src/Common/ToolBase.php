@@ -1116,9 +1116,9 @@ class ToolBase
 			}
 
 			$this->log("SUMMARY: {$return['n_jobs_successfully_finished']} of {$return['n_jobs_started']} jobs finished successfully. ({$return['n_jobs_failed']} failed)");
+		}
 
 		return $return;
-		}
 	}
 	
 	/// Returns the version of this tool
