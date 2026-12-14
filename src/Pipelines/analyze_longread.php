@@ -445,6 +445,10 @@ if (in_array("vc", $steps))
 		$vcf_merged = $parser->tempFile("_merged_mito.vcf");
 		$parser->execApptainer("ngs-bits", "VcfAdd", "-in {$vcf_file} {$tmp_mito} -skip_duplicates -filter mito -filter_desc Himito_mito_calling. -out {$vcf_merged}", [$vcf_file]);
 		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$vcf_merged} > {$vcf_file}", [$vcf_merged], [dirname($vcf_file)]);
+
+		//sort and remove unused contig lines
+		$parser->execApptainer("ngs-bits", "VcfSort", "-in {$vcf_file} -remove_unused_contigs -compression_level 5 -out {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
+		$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
 	}
 	//ONT
 	else if (get_path("use_clair3"))
@@ -540,10 +544,6 @@ if (in_array("vc", $steps))
 			trigger_error("Mosaic calling is only done for superaccuracy samples!", E_USER_NOTICE);
 		}
 
-		//sort and remove unused contig lines
-		$parser->execApptainer("ngs-bits", "VcfSort", "-in {$vcf_file} -remove_unused_contigs -compression_level 5 -out {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
-		$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
-
 		//run mito calling
 		$tmp_mito = $parser->tempFile("_mito.vcf.gz");
 		$args = [];
@@ -559,6 +559,10 @@ if (in_array("vc", $steps))
 		$vcf_merged = $parser->tempFile("_merged_mito.vcf");
 		$parser->execApptainer("ngs-bits", "VcfAdd", "-in {$vcf_file} {$tmp_mito} -skip_duplicates -filter mito -filter_desc Himito_mito_calling. -out {$vcf_merged}", [$vcf_file]);
 		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$vcf_merged} > {$vcf_file}", [$vcf_merged], [dirname($vcf_file)]);
+
+		//sort and remove unused contig lines
+		$parser->execApptainer("ngs-bits", "VcfSort", "-in {$vcf_file} -remove_unused_contigs -compression_level 5 -out {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
+		$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [$vcf_file], [dirname($vcf_file)]);
 	}
 	else //deepvariant
 	{
