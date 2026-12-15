@@ -191,3 +191,11 @@
 /test/data_multi_longread/*.bedpe
 /test/data_multi_longread/*_ancestry.tsv
 /test/data_multi_longread/*.csi
+
+/*results.tar.gz
+/*changes.tsv
+/*expected.tsv
+/*minibwa.tsv
+/*only.tsv
+/*changed.tsv
+/*summary.txt
