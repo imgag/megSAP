@@ -8,7 +8,7 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../Common/all.php");
 error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 
 //parse command line arguments
-$parser = new ToolBase("validate_small_variants", "Validates the performance of a sequencing experiment on the GiaB reference sample NA12878.");
+$parser = new ToolBase("validate_small_variants", "Validates the performance of a sequencing experiment on the GiaB reference sample NA24358/HG002.");
 $parser->addInfile("vcf", "Variant list (VCF or VCF.GZ).", false);
 $parser->addInfile("bam", "Mapped reads (BAM format).", false);
 $parser->addInfile("roi", "Target region of the processing system (BED format).", false);
@@ -23,9 +23,9 @@ $parser->addString("build", "The genome build to use.", true, "GRCh38");
 $parser->addString("ref_sample", "Reference sample to use for validation.", true, "NA24385_v5.0q");
 $parser->addFlag("matches", "Do not only show variants that were missed (-), are novel (+) or with genotype mismatch (g), but also show matches (=) in output.");
 $parser->addFlag("skip_depth_calculation", "Do not calculate depth of missed variants to speed up calculation.");
-$parser->addFlag("keep_mosaic", "Do not remove variants which are flagged as 'mosaic'.");
+$parser->addFlag("no_mosaic", "Remove variants which are flagged as 'mosaic' (kept by default).");
 $parser->addFlag("keep_special", "Do not remove variants which are are flagged as special call (CT FORMAT entry produced by VcfMerge).");
-$parser->addFlag("keep_targeted", "Do not remove variants which are flagged as 'targeted'.");
+$parser->addFlag("no_targeted", "Remove variants which are flagged as 'targeted' (kept by default).");
 $parser->addOutfile("final_roi", "Optional output BED file containing the final target region after filtering", true);
 $parser->addInfile("exclude_region", "Region to exclude e.g. low-mappability regions (BED format).", true);
 extract($parser->parse($argv));
@@ -35,9 +35,9 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 {
 	global $parser;
 	global $genome;
-	global $keep_mosaic;
+	global $no_mosaic;
 	global $keep_special;
-	global $keep_targeted;
+	global $no_targeted;
 		
 	//get variants
 	$tmp = $parser->tempFile(".vcf");
@@ -76,15 +76,14 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 			$sample = $columns[$idx_child];
 		}
 		else list($chr, $pos, $id, $ref, $alt, $qual, $filter, $info, $format, $sample) = $columns;
-		
+				
 		if (!starts_with($chr, "chr")) $chr = "chr".$chr;
-		
 		
 		//multi-allelic > abort
 		if (contains($alt, ",")) trigger_error("This tool cannot handle multi-allelic variants. Break and normalize variants using VcfBreakMulti, VcfLeftNormalize and VcfStreamSort before running this tool!", E_USER_ERROR);
 				
 		//skip mosaic variants (megSAP)
-		if (!$keep_mosaic && contains($filter, "mosaic"))
+		if ($no_mosaic && contains($filter, "mosaic"))
 		{
 			@$skipped["mosaic"] += 1;
 			continue;
@@ -92,7 +91,7 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 		
 		//skip mosaic variants (DRAGEN)
 		$info = explode(";",$info);
-		if (!$keep_mosaic)
+		if ($no_mosaic)
 		{
 			foreach($info as $entry)
 			{
@@ -105,14 +104,14 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 		}
 
 		//skip targeted variants (megSAP)
-		if (!$keep_mosaic && contains($filter, "targeted"))
+		if ($no_targeted && contains($filter, "targeted"))
 		{
 			@$skipped["targeted"] += 1;
 			continue;
 		}
 
 		//skip targeted variants (DRAGEN)
-		if (!$keep_targeted)
+		if ($no_targeted)
 		{
 			foreach($info as $entry)
 			{
@@ -150,9 +149,10 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 			@$skipped["genotype wildtype: 0/0"] += 1;
 			continue;
 		}
-		if ($gt!="0/1" && $gt!="1/1" && (($chr == "chrMT" || $chr == "chrY") && ($gt!="1")))
+		$is_hemi = $gt=="1" && ($chr=="chrY" || $chr=="chrX" || $chr=="chrMT"); //chrMT 
+		if ($gt!="0/1" && $gt!="1/1" && !$is_hemi)
 		{
-			@$skipped["genotype invalid: ".$sample[0]] += 1;
+			@$skipped["genotype '$gt' invalid : ".$sample[0]] += 1;
 			continue;
 		}
 		
@@ -446,8 +446,8 @@ $options = array();
 if ($min_dp>0) $options[] = "min_dp={$min_dp}";
 if ($max_indel>0) $options[] = "max_indel={$max_indel}";
 if ($min_qual>0) $options[] = "min_qual={$min_qual}";
-if ($keep_mosaic) $options[] = "keep_mosaic";
-if ($keep_targeted) $options[] = "keep_targeted";
+if ($no_mosaic) $options[] = "no_mosaic";
+if ($no_targeted) $options[] = "no_targeted";
 $options = implode(" ", $options);
 $date = strtr(date("Y-m-d H:i:s", filemtime($vcf)), "T", " ");
 $output = array();
