@@ -1,14 +1,14 @@
 ##ANALYSISTYPE=CLINCNV_GERMLINE_SINGLE
 ##GENOME_BUILD=GRCh38
-##ClinCNV version: v1.18.3
+##ClinCNV version: v1.19.1-20260213
 ##CNV calling skipped: Loading required package: iterators.
 ##CNV calling skipped: Loading required package: parallel.
-##CNV calling skipped: Package 'mclust' version 6.0.0.
+##CNV calling skipped: Package 'mclust' version 6.1.2.
 ##CNV calling skipped: Type 'citation("mclust")' for citing this R package in publications..
 ##CNV calling skipped: Loading required package: R.oo.
 ##CNV calling skipped: Loading required package: R.methodsS3.
 ##CNV calling skipped: R.methodsS3 v1.8.2 (2022-06-13 22:00:14 UTC) successfully loaded. See ?R.methodsS3 for help..
-##CNV calling skipped: R.oo v1.25.0 (2022-06-12 02:20:02 UTC) successfully loaded. See ?R.oo for help..
+##CNV calling skipped: R.oo v1.27.1 (2025-05-02 21:00:05 UTC) successfully loaded. See ?R.oo for help..
 ##CNV calling skipped: .
 ##CNV calling skipped: Attaching package: ‘R.oo’.
 ##CNV calling skipped: .
@@ -24,7 +24,7 @@
 ##CNV calling skipped: .
 ##CNV calling skipped:     attach, detach, load, save.
 ##CNV calling skipped: .
-##CNV calling skipped: R.utils v2.12.2 (2022-11-11 22:00:03 UTC) successfully loaded. See ?R.utils for help..
+##CNV calling skipped: R.utils v2.13.0 (2025-02-24 21:20:02 UTC) successfully loaded. See ?R.utils for help..
 ##CNV calling skipped: .
 ##CNV calling skipped: Attaching package: ‘R.utils’.
 ##CNV calling skipped: .
@@ -42,5 +42,5 @@
 ##CNV calling skipped: The following object is masked from ‘package:stats’:.
 ##CNV calling skipped: .
 ##CNV calling skipped:     as.dendrogram.
-##Germline samples 23014LRa023L2_02 did not pass QC due to high level of noise
+##Germline samples 23014LRa023_01 did not pass QC due to high level of noise
 #chr	start	end	CN_change	loglikelihood	no_of_regions	length_KB	potential_AF	genes	overlap af_genomes_imgag	cn_pathogenic	dosage_sensitive_disease_genes_GRCh38	clinvar_cnvs	hgmd_cnvs	omim	gene_info	ngsd_pathogenic_cnvs

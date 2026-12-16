@@ -144,9 +144,9 @@ function get_variants($vcf_gz, $roi, $max_indel, $min_qual, $sample_id, &$skippe
 		$var['GT'] = $gt;
 		
 		//skip wildtype variants (should not happen in normal pipeline, but can happen)
-		if ($gt=="0/0")
+		if ($gt=="0/0" || $gt=="0")
 		{
-			@$skipped["genotype wildtype: 0/0"] += 1;
+			@$skipped["genotype wildtype (0/0 or 0)"] += 1;
 			continue;
 		}
 		$is_hemi = $gt=="1" && ($chr=="chrY" || $chr=="chrX" || $chr=="chrMT"); //chrMT 
