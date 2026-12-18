@@ -1,0 +1,18 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=mosaic,Description="Putative mosaic variants.">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE1
+chr1	100	.	A	C,G	30	PASS	.	GT:DP:AF:GQ	1/2:40:0.450,0.400:20
+chr1	200	.	CTGTG	C,CTG	25	PASS	P	GT:DP:AF:GQ	1/2:35:0.300,0.350:15
+chr1	300	.	T	TAA,TAAAA	20	PASS	.	GT:DP:AF:GQ	1/2:30:0.200,0.250:10
+chr1	400	.	G	A	10	LowQual	.	GT:DP:AF:GQ	./1:30:0.100:5
+chr1	400	.	G	T	10	LowQual	.	GT:DP:AF:GQ	./1:30:0.100:5
+chr1	500	.	C	T	30	PASS	.	GT:DP:AF:GQ	0/1:40:0.500:30
+chr1	500	.	C	G	3	mosaic	.	GT:DP:AF:GQ	0/1:40:0.050:3
+chr1	600	.	A	T	30	PASS	.	GT:DP:AF:GQ	./1:40:0.450:20
+chr2	600	.	CA	C	30	PASS	.	GT:DP:AF:GQ	./1:40:0.450:20
+chr2	600	.	CT	C	30	PASS	.	GT:DP:AF:GQ	./1:40:0.400:20
+chr3	100	.	G	A,GT	30	PASS	.	GT:DP:AF:GQ	1/2:40:0.450,0.400:20
