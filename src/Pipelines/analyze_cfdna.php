@@ -203,6 +203,7 @@ if (isset($db))
 		// get BAMs and GSvar files (for post-filtering)
 		$related_cfdna_bams = array();
 		$related_cfdna_gsvars = array();
+		$unzipped_tmp_folder = $parser->tempFolder("unzippedGSvar");
 		foreach ($related_cfdna_samples as $sample) 
 		{
 			$sample_info = get_processed_sample_info($db, $sample);
@@ -211,7 +212,9 @@ if (isset($db))
 			$gsvar = $sample_info['ps_folder'].$sample_info['ps_name'].".GSvar.gz";
 			if (file_exists($gsvar))
 			{
-				$related_cfdna_gsvars[$sample] = $gsvar;
+				$tmp_gsvar = $unzipped_tmp_folder."/".$sample_info['ps_name'].".GSvar";
+				$parser->exec("zcat", "{$gsvar} > {$tmp_gsvar}");
+				$related_cfdna_gsvars[$sample] = $tmp_gsvar;
 			}
 			else
 			{
@@ -423,7 +426,7 @@ if (in_array("vc", $steps))
 
 		if ($is_patient_specific)
 		{
-			$args[] = "-monitoring_vcf ${monitoring_vcf}";
+			$args[] = "-monitoring_vcf {$monitoring_vcf}";
 		}
 		$parser->execTool("Tools/vc_cfdna.php", implode(" ", $args));
 
@@ -572,11 +575,14 @@ if (in_array("vc", $steps))
 		{
 			$tumor_gsvar_files_db = $db->getValues("SELECT `gsvar_file` FROM `secondary_analysis` WHERE `type` = 'somatic' AND `gsvar_file` LIKE '%{$tumor_id}%' ORDER BY `type` ASC ");
 			$tumor_gsvar_files = array();
+			$unzipped_tmp_folder = $parser->tempFolder("unzippedGSvar");
 			foreach($tumor_gsvar_files_db as $tn_gsvar_file)
 			{
 				if (file_exists($tn_gsvar_file))
 				{
-					$tumor_gsvar_files[] = $tn_gsvar_file;
+					$tmp_gsvar_file = $unzipped_tmp_folder."/".basename2($tn_gsvar_file).".GSvar";
+					$parser->exec("zcat", "{$tn_gsvar_file} > {$tmp_gsvar_file}");
+					$tumor_gsvar_files[] = $tmp_gsvar_file;
 				}
 				else
 				{
@@ -601,7 +607,7 @@ if (in_array("vc", $steps))
 	}
 	
 	//gzip GSvar file after all processing
-	$parser->execApptainer("htslib", "bgzip", "-@ $threads -c $tmp_gsvar > $folder/${name}.GSvar.gz", [], [$folder]);
+	$parser->execApptainer("htslib", "bgzip", "-@ {$threads} -c {$tmp_gsvar} > {$folder}/{$name}.GSvar.gz", [], [$folder]);
 
 	// calculate alternative MRD & monitoring counts
 	if ($is_patient_specific)

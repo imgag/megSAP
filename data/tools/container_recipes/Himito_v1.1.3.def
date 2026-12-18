@@ -29,7 +29,8 @@ mkdir -p /opt
 cd /opt
 git clone https://github.com/broadinstitute/Himito.git
 cd Himito
-git checkout v1.1.3
+# checkout bugfix version of v1.1.3
+git checkout 8747e81d562d836900d8c2dcd5a7098157bf20ca
 git submodule update --recursive --init
 cargo build --release
 

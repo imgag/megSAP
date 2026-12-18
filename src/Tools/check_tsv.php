@@ -26,6 +26,9 @@ $col_desc = array(
 	//array(5, "genotype", "genotype")
 	);
 
+$genome_fasta = genome_fasta($build);
+$genome_index = new FastaIndex($genome_fasta);
+
 //load input
 $i = -1;
 $handle = gzopen2($in, "r");
@@ -113,7 +116,7 @@ while(!gzeof($handle))
 			}
 				
 			//check reference genome
-			$ref_seq = get_ref_seq($build, $chr, $start, $end);
+			$ref_seq = $genome_index->range($chr, $start, $end);
 			if(strcasecmp($ref_seq, $ref)!=0)
 			{
 				trigger_error("SNP ref base '$ref' does not match genome sequence '$ref_seq' in line with index '$i'.", E_USER_ERROR);
@@ -123,7 +126,7 @@ while(!gzeof($handle))
 		else if($ref!="-")
 		{
 			//check reference genome
-			$ref_seq = get_ref_seq($build, $chr, $start, $end);
+			$ref_seq = $genome_index->range($chr, $start, $end);
 			if(strcasecmp($ref_seq, $ref)!=0)
 			{
 				trigger_error("INDEL reference sequence '$ref' does not match genome sequence '$ref_seq' in line with index '$i'.", E_USER_ERROR);

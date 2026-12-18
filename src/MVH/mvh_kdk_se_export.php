@@ -639,6 +639,8 @@ function json_results($se_data, $se_data_rep, $info)
 	global $var2id; //we need variant IDs to link to variants, so we store the association in a global variable
 	global $db_ngsd;
 	global $parser;
+	$genome_fa = genome_fasta("GRCh38");
+	$genome_index = new FastaIndex($genome_fa);
 	
 	$results = [];
 	
@@ -673,7 +675,7 @@ function json_results($se_data, $se_data_rep, $info)
 			}
 			$var = strtr($var, ":>", "  ");
 			list($chr, $start, $end, $ref, $alt) = explode(" ", $var);
-			list($chr2, $start2, $ref2, $alt2) = gsvar_to_vcf("GRCh38", $chr, $start, $ref, $alt);
+			list($chr2, $start2, $ref2, $alt2) = gsvar_to_vcf($genome_index, $chr, $start, $ref, $alt);
 			$var_data['chromosome'] = $chr2;
 			$var_data['startPosition'] = (int)$start2;
 			$var_data['endPosition'] = $start2 + strlen($ref)-1; //not really defined how to calcualte it...
@@ -682,7 +684,11 @@ function json_results($se_data, $se_data_rep, $info)
 			
 			//zygosity
 			$var_id = get_variant_id($db_ngsd, $chr, $start, $end, $ref, $alt);
-			$genotype = $db_ngsd->getValue("SELECT genotype FROM detected_variant WHERE processed_sample_id='{$ps_id}' AND variant_id='{$var_id}'");
+			$genotype = $db_ngsd->getValue("SELECT genotype FROM detected_variant WHERE processed_sample_id='{$ps_id}' AND variant_id='{$var_id}'", "");
+			if ($genotype=="") //this can happen if the variant was not found in the sample, but in a multi/trio analysis. Assume it is heterozygous then.
+			{
+				$genotype = "het";
+			}
 			$var_data['zygosity'] = ['code' => convert_genotype($genotype)];
 			
 			//genes

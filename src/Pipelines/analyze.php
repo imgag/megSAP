@@ -604,7 +604,7 @@ if (in_array("vc", $steps))
 					$format = explode(":", $parts[8]);
 					$sample = explode(":", $parts[9]);
 					$sample = array_combine($format, $sample);
-					if (isset($sample['DP']) && isset($sample['AF']))
+					if (isset($sample['DP']) && isset($sample['AF']) && ($sample['AF'] != ".")) //keep targeted calls without AF
 					{
 						if($sample['DP'] * $sample['AF']<2.9) continue; //not 3 because of rounding errors
 					}
@@ -1385,25 +1385,19 @@ if (in_array("re", $steps))
 	$parser->execTool("Tools/vc_expansionhunter.php", "-in $used_bam_or_cram -out $expansion_hunter_file -build ".$build." -pid $name -threads {$threads}");
 }
 
-// create Circos plot - if small variant, CNV or SV calling was done
-if ((in_array("vc", $steps) || in_array("cn", $steps) || in_array("sv", $steps)) && !$annotation_only && !$no_circos)
+//create Circos plot
+$circos_plot = "$folder/{$name}_circos.png";
+if (!file_exists($circos_plot) || ((in_array("vc", $steps) || in_array("cn", $steps) || in_array("sv", $steps)) && !$annotation_only))
 {
-	if ($is_wes || $is_wgs || $is_wgs_shallow)
+	if (($is_wes || $is_wgs || $is_wgs_shallow) && !$no_circos)
 	{
-		if (file_exists($cnvfile))
+		if (file_exists($cnvfile) && file_exists($cnvfile2))
 		{
-			if (file_exists($cnvfile2))
-			{
-				$parser->execTool("Tools/create_circos_plot.php", "-folder $folder -name $name -build ".$build);
-			}
-			else
-			{
-				trigger_error("CNV file $cnvfile2 missing. Cannot create Circos plot!", E_USER_WARNING);
-			}
+			$parser->execTool("Tools/create_circos_plot.php", "-folder $folder -name $name -build ".$build);
 		}
 		else
 		{
-			trigger_error("CNV file $cnvfile missing. Cannot create Circos plot!", E_USER_WARNING);
+			trigger_error("CNV files missing. Cannot create Circos plot!", E_USER_WARNING);
 		}
 	}
 }

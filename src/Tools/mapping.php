@@ -179,6 +179,12 @@ else //normal analysis without UMIs
 	{
 		$parser->execApptainer("ngs-bits", "SeqPurge", "-in1 ".implode(" ", $in_for)." -in2 ".implode(" ", $in_rev)." -out1 $trimmed1 -out2 $trimmed2 -a1 ".$sys["adapter1_p5"]." -a2 ".$sys["adapter2_p7"]." -qc $stafile1 -threads ".bound($threads-2, 1, 12), $in_files, [$stafile1_dir]);
 	}
+	else
+	{
+		//merge input FASTQs without adapter trimming
+		$parser->execApptainer("ngs-bits", "FastqConcat", "-in ".implode(" ", $in_for)." -out $trimmed1", $in_for);
+		$parser->execApptainer("ngs-bits", "FastqConcat", "-in ".implode(" ", $in_rev)." -out $trimmed2", $in_rev);
+	}
 }
 
 //clean up MIPs - remove single reads and MIP arms, skip all reads without perfect match mip arm

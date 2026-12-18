@@ -1328,23 +1328,16 @@ if ((in_array("ma", $steps)) || (in_array("cn", $steps) || in_array("sv", $steps
 	}
 }
 
-// create Circos plot - if small variant, CNV or SV calling was done
+//create Circos plot
 if (in_array("an", $steps))
 {
-	if (file_exists($cnv_file))
+	if (file_exists($cnv_file) && file_exists($cnv_file2))
 	{
-		if (file_exists($cnv_file2))
-		{
-			$parser->execTool("Tools/create_circos_plot.php", "-folder $folder -name $name -lrgs -build ".$build);
-		}
-		else
-		{
-			trigger_error("CNV file $cnv_file2 missing. Cannot create Circos plot!", E_USER_WARNING);
-		}
+		$parser->execTool("Tools/create_circos_plot.php", "-folder $folder -name $name -lrgs -build ".$build);
 	}
 	else
 	{
-		trigger_error("CNV file $cnv_file missing. Cannot create Circos plot!", E_USER_WARNING);
+		trigger_error("CNV files missing. Cannot create Circos plot!", E_USER_WARNING);
 	}
 }
 

@@ -149,6 +149,25 @@ class ToolBase
 			}
 		}
 		
+		//prevent PHP's default error handler from exposing URL credentials
+		$redacted = redact_url_credentials($message);
+		if ($redacted!==$message)
+		{
+			if ($type=="" && (error_reporting() & $level))
+			{
+				$this->toStderr("PHP error ($level): '$redacted' in $file:$line.");
+			}
+
+			//preserve fatal error behavior
+			if ($level & (E_USER_ERROR | E_RECOVERABLE_ERROR))
+			{
+				$this->error_occurred = true;
+				exit(255);
+			}
+
+			return true;
+		}
+
 		return false; //use PHP's error handler afterwards
 	}
 
@@ -583,6 +602,10 @@ class ToolBase
 	{
 		if (!isset($this->log_file)) return;
 		
+		//redact URL credentials before writing log messages
+		$message = redact_url_credentials($message);
+		$add_info = array_map("redact_url_credentials", $add_info);
+
 		//skip excessive output of some tools
 		$skip_substrings = [
 							"[M::mem_pestat]", //BWA mem
@@ -660,7 +683,7 @@ class ToolBase
 		$handle = fopen2('php://stderr', 'w');
 		foreach($message as $line)
 		{
-			fwrite($handle,nl_trim($line)."\n");
+			fwrite($handle,nl_trim(redact_url_credentials($line))."\n");
 		}
 		fclose($handle);
 	}
@@ -668,7 +691,7 @@ class ToolBase
 	/// Prints/logs a warning message.
 	public function warning($message, $info = array())
 	{
-		$message = "WARNING: ".$message;
+		$message = "WARNING: ".redact_url_credentials($message);
 
 		//print infos
 		print $message."\n";

@@ -318,7 +318,7 @@ foreach ($sample_info as $sample => $info)
 	$modified_bases = [];
 	$aligned = [];
 
-	//check each subdir seperately
+	//check each subdir separately
 	foreach ($subdirs as $subdir)
 	{
 		$bam_files = get_bam_files_for_sample(array($subdir), $barcode);

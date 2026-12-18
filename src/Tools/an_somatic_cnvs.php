@@ -89,15 +89,29 @@ if(isset($rna_counts))
 		trigger_error("The parameter \"-rna_id\" has to be specified for the annotation of RNA data.", E_USER_ERROR);
 	}
 	
-	//Make list of genes that occur in CNV file
+	//Resolve each distinct CNV gene symbol once for both RNA annotations.
 	$i_genes = $cnv_input->getColumnIndex("genes", false, false);
-	$genes_of_interest = array();
+	$cnv_gene_symbols = [];
 	for($row=0; $row<$cnv_input->rows(); ++$row)
 	{
-		$temp = explode( ",",trim($cnv_input->get($row, $i_genes)) );
-		$genes_of_interest = array_merge($genes_of_interest, $temp);
+		foreach (explode(",", trim($cnv_input->get($row, $i_genes))) as $gene)
+		{
+			$cnv_gene_symbols[$gene] = true;
+		}
 	}
-	$genes_of_interest = approve_gene_names(array_unique($genes_of_interest) );
+	$cnv_gene_map = [];
+	$genes_of_interest = [];
+	if (!empty($cnv_gene_symbols))
+	{
+		$symbols = array_keys($cnv_gene_symbols);
+		$approved_symbols = approve_gene_names($symbols);
+		if (count($approved_symbols)!==count($symbols))
+		{
+			trigger_error("Gene-name conversion did not return one result per CNV gene symbol.", E_USER_ERROR);
+		}
+		$cnv_gene_map = array_combine($symbols, $approved_symbols);
+		$genes_of_interest = array_fill_keys($approved_symbols, true);
+	}
 	
 	
 	//create map of approved gene symbols in RNA counts file
@@ -162,7 +176,7 @@ if(isset($rna_counts))
 			$rna_gene = $approved_gene_map[$rna_gene];
 		}
 		
-		if(in_array($rna_gene, $genes_of_interest))
+		if(isset($genes_of_interest[$rna_gene]))
 		{
 			$results[$rna_gene] = $tpm;
 		}
@@ -190,7 +204,7 @@ if(isset($rna_counts))
 			
 			++$entry_count;
 			
-			if(in_array($ref_gene, $genes_of_interest)) $ref_results[$ref_gene] = $tpm;
+			if(isset($genes_of_interest[$ref_gene])) $ref_results[$ref_gene] = $tpm;
 		}
 		fclose($handle);
 		
@@ -208,11 +222,12 @@ if(isset($rna_counts))
 	
 	for($row=0; $row<$cnv_input->rows(); ++$row)
 	{
-		$dna_genes = approve_gene_names(explode(",", trim($cnv_input->get($row, $i_genes))));
+		$dna_genes = explode(",", trim($cnv_input->get($row, $i_genes)));
 		$new_entry = array();
 		$new_entry_ref =array();
 		foreach($dna_genes as $dna_gene)
 		{
+			$dna_gene = $cnv_gene_map[$dna_gene];
 			if(array_key_exists($dna_gene,$results))
 			{
 				$new_entry[] = "{$dna_gene}=". sprintf( "%.2f", round($results[$dna_gene], 2) );

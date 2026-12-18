@@ -14,6 +14,9 @@ $parser->addFlag("qci",  "Add allele counts '0,0'.");
 $parser->addString("build", "The genome build to use.", true, "GRCh38");
 extract($parser->parse($argv));
 
+$genome_fa = genome_fasta("GRCh38");
+$genome_index = new FastaIndex($genome_fa);
+
 // header
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT
 $nl = new Matrix();
@@ -55,7 +58,7 @@ for($i=0;$i<$ol->rows();++$i)
 	$ref = $row[$idx_ref];
 	$obs = $row[$idx_obs];
 	$tag = "{$chr}_{$start}_{$end}_{$ref}_{$obs}";
-	list($chr,$start,$ref,$obs) = gsvar_to_vcf($build, $chr, $start, $ref, $obs);
+	list($chr,$start,$ref,$obs) = gsvar_to_vcf($genome_index, $chr, $start, $ref, $obs);
 	
 	// set info field
 	$info = "variant_id={$tag}";

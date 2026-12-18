@@ -91,17 +91,20 @@ function write($h_out, $var)
 	for ($i=9; $i < count($var); $i++) 
 	{ 
 		$sample = sample_data($var[8], $var[$i]);
-		if($sample['GT']!="0/0" && $sample['GT']!=".|.")
+		
+		//non mosaic varaints: check that there is something else than '.' or '0'
+		$gt_parts = explode("/", strtr($sample['GT'], "|", "/"));
+		foreach($gt_parts as $gt_entry)
 		{
-			//non wt/non-call variant -> keep in file
-			$all_wt = false;
+			if ($gt_entry!="." && $gt_entry!="0") $all_wt = false;
 		}
-		else if ($mosaic_mode)
-		{
-			// in mosaic mode keep wt variants, but change them into het variants.
+		//in mosaic mode keep wt variants, but change them into het variants.
+		if ($all_wt && $mosaic_mode)
+		{	
 			$sample['GT'] = "0/1";
 			$all_wt = false;
 		}
+		if ($all_wt) return;
 		
 		// create output string
 		if($clair3_mode || $dragen_mode || $deepvariant_mode)
@@ -123,12 +126,6 @@ function write($h_out, $var)
 		{
 			$format_values[] = $sample['GT'].":".$sample['DP'].":".(int)($sample['AO']).":".(int)($sample['GQ']);
 		}
-	}
-
-	//skip wildtype variants
-	if ($all_wt) 
-	{
-		return;
 	}
 	
 	//skip variants with invalid reference characters

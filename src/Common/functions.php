@@ -49,6 +49,23 @@ function nl_trim($string)
 	return rtrim($string, "\n\r");
 }
 
+
+/**
+	@brief Redacts authentication credentials embedded in URLs.
+
+	Preserves the URL scheme, hostname, port and path.
+	@ingroup helpers
+*/
+function redact_url_credentials($text)
+{
+	return preg_replace(
+		'~\b((?:https?|ftps?|socks[45]h?)://)[^/?#\s"<>]+@~i',
+		'$1[REDACTED]@',
+		$text
+	);
+}
+
+
 /**
 	@brief Executes a command and returns stdout output, stderr output and exit code.
 	If @p abort_on_error is 'true' and the exit code not '0', execution of the script is aborted.

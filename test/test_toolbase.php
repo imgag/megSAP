@@ -96,4 +96,106 @@ check(file($out_file8), ["command 8 finished!\n"]);
 
 end_test();
 
+
+//##################################################################################
+start_test("ToolBase::credential_redaction");
+
+//create a separate PHP script to test fatal and non-fatal errors
+$script = output_folder()."credential_logging.php";
+$log_file = output_folder()."credential_logging.log";
+
+file_put_contents($script, <<<'PHP'
+<?php
+
+require_once($argv[1]);
+error_reporting(E_ALL);
+
+$mode = $argv[2];
+$url = "http://dummy_user:dummy_password@proxy:8080";
+
+//test basic error handler
+if ($mode=="basic_warning")
+{
+	trigger_error($url, E_USER_WARNING);
+	print "EXECUTION_CONTINUED\n";
+	exit(0);
+}
+
+if ($mode=="basic_fatal")
+{
+	trigger_error($url, E_USER_ERROR);
+	print "EXECUTION_CONTINUED\n";
+	exit(0);
+}
+
+//test ToolBase output methods
+$tool = new ToolBase("credential_logging", "Credential redaction test");
+$tool->setLogFile($argv[3]);
+
+if ($mode=="logging")
+{
+	$tool->log($url, [$url]);
+	$tool->toStderr($url);
+	$tool->warning($url);
+
+	//verify that external tool output is not modified
+	list($stdout, $stderr, $code) = $tool->exec("printf", "%s ".escapeshellarg($url));
+	if ($code!==0 || $stdout[0]!==$url)
+	{
+		exit(1);
+	}
+
+	print "EXECUTION_CONTINUED\n";
+}
+elseif ($mode=="tool_warning")
+{
+	trigger_error($url, E_USER_WARNING);
+	print "EXECUTION_CONTINUED\n";
+}
+elseif ($mode=="tool_fatal")
+{
+	trigger_error($url, E_USER_ERROR);
+	print "EXECUTION_CONTINUED\n";
+}
+PHP
+);
+
+//execute tests in separate PHP processes
+$cases = [
+	"logging" => 0,
+	"basic_warning" => 0,
+	"basic_fatal" => 255,
+	"tool_warning" => 0,
+	"tool_fatal" => 255
+];
+
+foreach ($cases as $mode=>$expected_code)
+{
+	$output = [];
+	$command = escapeshellarg(PHP_BINARY)
+		." ".escapeshellarg($script)
+		." ".escapeshellarg(src_folder()."Common/all.php")
+		." ".escapeshellarg($mode)
+		." ".escapeshellarg($log_file);
+
+	exec($command." 2>&1", $output, $code);
+	$text = implode("\n", $output);
+
+	check($code, $expected_code);
+	check(contains($text, "dummy_user"), false);
+	check(contains($text, "dummy_password"), false);
+	check(contains($text, "http://[REDACTED]@proxy:8080"), true);
+	check(contains($text, "EXECUTION_CONTINUED"), $expected_code==0);
+}
+
+//verify written log file
+check_file_exists($log_file);
+
+$log = file_get_contents($log_file);
+check(contains($log, "dummy_user"), false);
+check(contains($log, "dummy_password"), false);
+check(contains($log, "http://[REDACTED]@proxy:8080"), true);
+
+end_test();
+
 ?>
