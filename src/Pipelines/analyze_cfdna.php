@@ -396,7 +396,7 @@ if (in_array("ma", $steps))
 		$parser->execApptainer("ngs-bits", "BedAnnotateGenes", "-in $lowcov_file -clear -extend 25 -out $lowcov_file", [$folder]);
 	}
 
-	$parser->execApptainer("ngs-bits", "MappingQC", "-cfdna -roi {$target_extended} -in {$bamfile} -out {$qc_map} -ref {$genome} -build ".ngsbits_build($sys['build']), [$folder, $genome]);
+	$parser->execApptainer("ngs-bits", "MappingQC", "-cfdna -roi $target_extended -in $bamfile -out $qc_map -ref $genome -threads $threads -build ".ngsbits_build($sys['build']), [$folder, $genome]);
 
 }
 

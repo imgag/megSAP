@@ -383,6 +383,7 @@ if (!file_exists($stafile1))
 	$params[] = "-read_qc $stafile1";
 	$out_files[] = $stafile1_dir;
 }
+$params[] = "-threads $threads";
 $parser->execApptainer("ngs-bits", "MappingQC", implode(" ", $params), $in_files, $out_files);
 
 //create CRAM/BAM in output folder

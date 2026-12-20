@@ -207,7 +207,8 @@ if (!$no_qc)
 	{
 		$params[] = "-no_cont";
 	}
-
+	$params[] = "-threads $threads";
+	
 	$parser->execApptainer("ngs-bits", "MappingQC", implode(" ", $params), $in_files, [dirname($out)]);
 }
 

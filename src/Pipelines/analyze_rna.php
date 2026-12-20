@@ -532,7 +532,8 @@ if (in_array("ma", $steps))
 	}
 
 	if ($build!="GRCh38") $mappingqc_params[] = "-no_cont";
-
+	$mappingqc_params[] = "-threads $threads";
+	
 	$parser->execApptainer("ngs-bits", "MappingQC", implode(" ", $mappingqc_params), $in_files);
 }
 

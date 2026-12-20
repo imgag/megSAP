@@ -226,12 +226,13 @@ function aidiva_vcf2tsv($in, $out)
 			if ($key=="PHYLOP") $phylop = $value;
 			
 			//SpliceAI=G|PTCH1_ENST00000331920|0.01|0.00|0.00|0.00|-72|-14|255|-128,G|PTCH1_ENST00000437951|0.01|0.00|0.00|0.00|-72|-14|255|-128
-			if ($key=="SpliceAI")
+			if ($key=="SpliceAI" && $value!=".")
 			{
 				$spliceai = 0;
 				foreach(explode(",", $value) as $entry)
 				{
 					$parts = explode("|", $entry);
+					if (count($parts)<6) trigger_error("Invalid SpliceAI annotation: '$entry' of '$value'", E_USER_ERROR);
 					for ($i=2; $i<6; ++$i)
 					{
 						$spliceai = max($spliceai, $parts[$i]);
