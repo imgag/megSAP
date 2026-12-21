@@ -10,7 +10,7 @@ $GLOBALS["path_ini"] = $config;
 register_shutdown_function(function() use ($config) { if (file_exists($config)) unlink($config); });
 
 //No reference files, containers or database are needed for these checks.
-foreach (["" => "bwa-mem2", "short_read_aligner =" => "bwa-mem2", "short_read_aligner = false" => "bwa-mem2", "short_read_aligner = bwa-mem2" => "bwa-mem2", "short_read_aligner = minibwa" => "minibwa", 'short_read_aligner = " minibwa "' => "minibwa"] as $contents => $expected)
+foreach (["" => "minibwa", "short_read_aligner =" => "minibwa", "short_read_aligner = false" => "minibwa", "short_read_aligner = bwa-mem2" => "bwa-mem2", "short_read_aligner = minibwa" => "minibwa", 'short_read_aligner = " minibwa "' => "minibwa"] as $contents => $expected)
 {
 	file_put_contents($config, $contents."\n");
 	check(short_read_aligner(), $expected);

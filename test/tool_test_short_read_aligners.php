@@ -37,7 +37,7 @@ file_put_contents($read2, $fastq2);
 $mapping = "php ".escapeshellarg(src_folder()."Tools/mapping_bwa.php")." -in1 ".escapeshellarg($read1)." -in2 ".escapeshellarg($read2)." -sample aligner_test -threads 1";
 $indexing = "php ".escapeshellarg(src_folder()."Install/index_genome.php")." -in ".escapeshellarg($reference)." -threads 1";
 
-//Exercise the legacy (setting absent) and both explicit selections through real CLI tools.
+//Exercise the default (setting absent) and both explicit selections through real CLI tools.
 foreach (["default" => null, "bwa-mem2" => "bwa-mem2", "minibwa" => "minibwa"] as $label => $selection)
 {
 	$overrides = ["genome_fasta_override" => $reference];
@@ -45,7 +45,7 @@ foreach (["default" => null, "bwa-mem2" => "bwa-mem2", "minibwa" => "minibwa"] a
 	$config = short_read_aligner_test_config($overrides);
 	$GLOBALS["path_ini"] = $config;
 	$config_arg = " --conf ".escapeshellarg($config);
-	$aligner = is_null($selection) ? "bwa-mem2" : $selection;
+	$aligner = is_null($selection) ? "minibwa" : $selection;
 
 	check_exec($indexing.$config_arg);
 	check(md5_file($reference), $reference_checksum);

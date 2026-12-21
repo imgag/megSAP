@@ -1,7 +1,7 @@
 # Minibwa integration
 
-The `test_minibwa` branch evaluates minibwa as an optional alternative to
-bwa-mem2 in megSAP's short-read alignment workflow, as described in
+megSAP uses minibwa by default for short-read DNA alignment through
+`mapping_bwa.php`. BWA-MEM2 remains available by explicit selection. See
 [issue #606](https://github.com/imgag/megSAP/issues/606).
 
 ## Implementation
@@ -12,7 +12,7 @@ bwa-mem2 in megSAP's short-read alignment workflow, as described in
 - `src/Install/index_genome.php` uses the same setting to build the corresponding
   reference indexes and retains samtools FASTA indexing, checksums and the
   reference cache.
-- Missing or empty `short_read_aligner` settings use BWA-MEM2. Unsupported values
+- Missing or empty `short_read_aligner` settings use minibwa. Unsupported values
   fail with an explicit error. The selected aligner is recorded in tool logs.
 - `src/Common/genomics.php` recognizes minibwa program headers when determining
   the genome build of a BAM file.
@@ -55,29 +55,29 @@ the build date, so the active configuration must match the resulting filename.
 
 ## Configuration
 
-The default is BWA-MEM2, including for existing configuration files that omit
-this setting. In the active configuration's `[general]` section, use:
-
-```ini
-short_read_aligner = bwa-mem2
-```
-
-To opt into minibwa, change that entry to:
+The `[general]` setting below selects minibwa. Omitting the key or leaving its
+value empty also selects minibwa, including in existing configurations.
 
 ```ini
 short_read_aligner = minibwa
 ```
 
-For minibwa, the `[apptainer-container]` section also requires:
+When upgrading, ensure the active configuration has the following entry in
+`[apptainer-container]` and prepare the minibwa reference indexes before use.
 
 ```ini
 container_minibwa = r429-20261207
 ```
 
-The BWA-MEM2 container entry and `bwa_mem2_suffix` remain supported. Selecting
-BWA-MEM2 does not require the minibwa container or minibwa indexes. Merely adding
-`container_minibwa` does **not** select minibwa. The choice applies to short-read
-DNA calls through `mapping_bwa.php`; RNA and long-read aligners are unchanged.
+To keep using BWA-MEM2, set this explicitly in `[general]` and retain the
+BWA-MEM2 container and indexes. The `bwa_mem2_suffix` setting remains supported.
+
+```ini
+short_read_aligner = bwa-mem2
+```
+
+The selection applies to short-read DNA alignment through `mapping_bwa.php`.
+RNA and long-read aligners are unchanged.
 
 For comparisons, keep two complete configurations copied from the same working
 configuration and change only `short_read_aligner`. Pass `--conf` to each run;
@@ -117,7 +117,7 @@ php src/Install/index_genome.php \
   --conf /path/to/settings.ini
 ```
 
-Here `settings.ini` must explicitly set `short_read_aligner = minibwa`.
+For minibwa indexing, select minibwa explicitly or use the default.
 With BWA-MEM2 selected, the same script instead creates BWA-MEM2 indexes. 
 The index formats have different filenames and can coexist.
 Prepare/mask the FASTA before generating the indexes; if the FASTA changes,
@@ -174,24 +174,19 @@ php test/test_short_read_aligner.php
 # Requires BWA-MEM2, minibwa, samtools and samblaster containers.
 php test/tool_test_short_read_aligners.php --conf /path/to/settings.ini
 
-# Existing full-reference BWA-MEM2 regression test and expected BAMs.
-# Explicitly uses BWA-MEM2 even if settings.ini selects minibwa.
-php test/tool_test_mapping_bwa.php --conf /path/to/settings.ini
+# Full-reference mapping regression with and without duplicate marking.
+# Use the repository settings.ini with minibwa for the expected BAMs.
+php test/tool_test_mapping_bwa.php
 ```
 
-The two tool tests create temporary, isolated configurations using the installed
-container locations/versions and disable NGSD. They do not modify `settings.ini`.
-Synthetic-reference outputs go to `test/data_out/tool_test_short_read_aligners/`.
-The existing regression test writes to `test/data_out/tool_test_mapping_bwa/`;
-copy any earlier comparison results out of that directory before rerunning it,
-because the test framework clears its output directory at startup.
+The synthetic test uses temporary configurations with NGSD disabled and
+writes to `test/data_out/tool_test_short_read_aligners/`. It verifies both
+aligners on known sequences. Biological concordance requires separate evaluation.
 
-The synthetic test establishes expected behavior on known sequences. It is not
-a validation of biological equivalence between the aligners. Existing expected
-BWA-MEM2 BAMs are retained; they are not used as minibwa truth data. The complete
-GRCh38 tool/pipeline regressions and WGS variant-call comparison still need to
-be run in the target environment with matched inputs, references and downstream
-settings (for example, for `NA12878x3_33`).
+The full-reference test reads the repository's `settings.ini` and compares its
+outputs with the two minibwa BAM baselines in `test/data/`. Save any earlier
+results before rerunning it because the framework clears
+`test/data_out/tool_test_mapping_bwa/` at startup.
 
 To check that integration did not change minibwa mappings, retain the BAMs made
 with the original minibwa-only revision, rerun with minibwa explicitly selected,

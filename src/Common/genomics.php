@@ -257,7 +257,7 @@ function get_path($name, $throw_on_error=true)
 	return $value;
 }
 
-//Returns the configured short-read aligner. Missing/empty settings retain BWA-MEM2 behavior.
+//Returns the configured short-read aligner. Missing or empty settings default to minibwa.
 function short_read_aligner()
 {
 	$aligner = get_path("short_read_aligner", false);
