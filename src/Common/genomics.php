@@ -262,7 +262,7 @@ function short_read_aligner()
 {
 	$aligner = get_path("short_read_aligner", false);
 	if (is_string($aligner)) $aligner = trim($aligner);
-	if ($aligner==="") return "bwa-mem2";
+	if ($aligner==="") return "minibwa";
 	if (!in_array($aligner, ["bwa-mem2", "minibwa"], true))
 	{
 		trigger_error("Invalid 'short_read_aligner' setting. Supported values: bwa-mem2, minibwa.", E_USER_ERROR);
