@@ -27,6 +27,7 @@ $parser->addFloat("min_mq", "Minimum mapping quality used for variant calling (D
 $parser->addFlag("test", "Run pipeline in test mode (e.g. use hard-coded cohort for methylation analysis)");
 $parser->addFlag("no_splice", "Skip SpliceAI scoring of variants that are not precalculated.");
 $parser->addEnum("gender", "Gender of the sample. If unset, use gender from NGSD.", true, ["female", "male", "n/a", ""], "");
+$parser->addFlag("statistical_phasing", "Join the read-based phase blocks (LongPhase for ONT, HiPhase for PacBio) by statistical phasing in step 'ph' (SHAPEIT4 with a reference panel, joined blocks are split where the gap is at least 0.1 cM). Requires 'phasing_shapeit_panel' and 'phasing_shapeit_map' in the settings.");
 extract($parser->parse($argv));
 
 //start time
@@ -127,6 +128,7 @@ $modkit_summary = $folder."/".$name."_modkit_summary.txt";
 $epigen_tsv = $folder."/".$name."_epigen.tsv";
 //variant calling
 $vcf_file = $folder."/".$name."_var.vcf.gz";
+$vcf_raw_file = $folder."/".$name."_var_raw.vcf.gz"; //variant list with multi-allelic variants not split, used for phasing
 $gvcf_file = $folder."/".$name."_var.gvcf.gz";
 $vcf_file_annotated = $folder."/".$name."_var_annotated.vcf.gz";
 $var_file = $folder."/".$name.".GSvar.gz";
@@ -396,12 +398,17 @@ if(db_is_enabled("NGSD") && !$no_gender_check)
 //variant calling
 if (in_array("vc", $steps))
 {
+	//remove variant list with multi-allelic variants of previous runs
+	if (file_exists($vcf_raw_file)) unlink($vcf_raw_file);
+	if (file_exists($vcf_raw_file.".tbi")) unlink($vcf_raw_file.".tbi");
+
 	if ($platform == "PacBio")
 	{
 		$args = [];
 		$args[] = "-model_type PACBIO";
 		$args[] = "-bam ".$used_bam_or_cram;
 		$args[] = "-out ".$vcf_file;
+		$args[] = "-out_raw ".$vcf_raw_file;
 		$args[] = "-build ".$build;
 		$args[] = "-threads ".$threads;
 		$args[] = "-target ".$sys['target_file'];
@@ -566,6 +573,7 @@ if (in_array("vc", $steps))
 		$args[] = "-model_type ONT_R104";
 		$args[] = "-bam ".$used_bam_or_cram;
 		$args[] = "-out ".$vcf_file;
+		$args[] = "-out_raw ".$vcf_raw_file;
 		$args[] = "-build ".$build;
 		$args[] = "-threads ".$threads;
 		$args[] = "-target ".$sys['target_file'];
@@ -763,8 +771,17 @@ if (in_array("ph", $steps))
 	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$tmp_vcf} > {$vcf_file}", [], [dirname($vcf_file)]);
 	$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [], [dirname($vcf_file)]);
 	
-	//check for methylation
-	$contains_methylation = contains_methylation($used_bam_or_cram);
+	//remove phasing of previous runs from the input
+	$tmp_vcf_unphased = $parser->tempFile("_var_unphased.vcf");
+	vcf_unphase($tmp_vcf, $tmp_vcf_unphased);
+	if (file_exists($sv_vcf_file))
+	{
+		$sv_vcf_unphased = $parser->tempFile("_sv_unphased.vcf");
+		vcf_unphase($sv_vcf_file, $sv_vcf_unphased);
+	}
+
+	//check for methylation (5mC is used for phasing by LongPhase only, i.e. for ONT data)
+	$contains_methylation = $platform!="PacBio" && contains_methylation($used_bam_or_cram);
 
 	//create modcall file
 	if($contains_methylation)
@@ -782,31 +799,111 @@ if (in_array("ph", $steps))
 		trigger_error("Methylation annotation detected. Using intermediate modcall step.", E_USER_NOTICE);
 	}
 
-	//run phasing by LongPhase on VCF files
+	//phasing input: variants with multi-allelic variants not split. Multi-allelic variants are phased by BamHaplotag (ONT) or HiPhase (PacBio) and split afterwards.
+	$phasing_input = $parser->tempFile("_var_raw_unphased.vcf");
+	if (file_exists($vcf_raw_file))
+	{
+		//header of the variant list (header lines of mosaic/mito calls, contigs) and variants of the multi-allelic variant list
+		$tmp_raw_unphased = $parser->tempFile("_var_raw_unphased_records.vcf");
+		vcf_unphase($vcf_raw_file, $tmp_raw_unphased);
+		$parser->exec("grep", "'^#' {$tmp_vcf_unphased} > {$phasing_input}");
+		$parser->exec("grep", "-v '^#' {$tmp_raw_unphased} >> {$phasing_input}", true, false);
+	}
+	else
+	{
+		//variant calling with an older megSAP version: split multi-allelic variants are merged again
+		$c_merged = vcf_merge_multi($tmp_vcf_unphased, $phasing_input);
+		trigger_error("Variant list with multi-allelic variants not split '{$vcf_raw_file}' not found: {$c_merged} split multi-allelic variants merged for phasing.", E_USER_NOTICE);
+	}
+
+	//phase only PASS variants: non-PASS calls (mostly mosaic calls) are mostly false heterozygous calls. LongPhase uses them as phasing evidence, which causes wrong joins of phase blocks.
+	$vcf_pass = $parser->tempFile("_pass.vcf");
+	$parser->execApptainer("ngs-bits", "VcfFilter", "-in {$phasing_input} -out {$vcf_pass} -filter_empty -ref {$genome}", [$phasing_input, $genome]);
+	$parser->execApptainer("htslib", "bgzip", "-f -@ {$threads} {$vcf_pass}", [], [dirname($vcf_pass)]);
+	$vcf_pass = $vcf_pass.".gz";
+	$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_pass}", [], [dirname($vcf_pass)]);
+	//non-PASS variants are added to the output unphased
+	$vcf_nonpass = $parser->tempFile("_nonpass.vcf");
+	$parser->execApptainer("ngs-bits", "VcfFilter", "-in {$tmp_vcf_unphased} -out {$vcf_nonpass} -filter_exclude '^PASS$' -ref {$genome}", [$tmp_vcf_unphased, $genome]);
+
 	$phased_tmp = $parser->tempFile(".vcf", "longphase");
 	$phased_sv_tmp = substr($phased_tmp,0,-4)."_SV.vcf";
-
-	$args = [];
-	$args[] = "phase";
-	$args[] = "-s {$vcf_file}";
-	$args[] = "-b {$used_bam_or_cram}";
-	$args[] = "-r {$genome}";
-	$args[] = "-t {$threads}";
-	$args[] = "-o ".substr($phased_tmp, 0, -4);
-	$args[] = $platform == "PacBio" ? "--pb" : "--ont";
-	$args[] = "--indels";
-	if (file_exists($sv_vcf_file))
+	$tagged_bam_file = $parser->tempFile(".tagged.bam");
+	if ($platform=="PacBio")
 	{
-		$args[] = "--sv-file {$sv_vcf_file}";
-	} 
-	if ($contains_methylation) 
-	{
-		$args[] = "--mod-file {$vcf_modcall}";
+		//PacBio: HiPhase phases PASS small variants (also multi-allelic variants) and SVs together and haplotags the reads (the HiPhase license allows only data from PacBio instruments).
+		$hiphase_out = $parser->tempFile("_hiphase.vcf.gz");
+		$args = [];
+		$args[] = "--bam {$used_bam_or_cram}";
+		$args[] = "--reference {$genome}";
+		$args[] = "--threads {$threads}";
+		$args[] = "--ignore-read-groups";
+		$args[] = "--vcf {$vcf_pass}";
+		$args[] = "--output-vcf {$hiphase_out}";
+		$in_files = [$folder, $genome, $vcf_pass];
+		if (file_exists($sv_vcf_file))
+		{
+			//HiPhase requires the same contig lines in all VCFs: contig lines of the SV VCF as in the small variant VCF (Sniffles writes only the contigs of the BAM header)
+			$sv_contigs = $parser->tempFile("_sv_hiphase_contigs.vcf");
+			$parser->execPipeline([["egrep", "-v \"^##contig=\" {$sv_vcf_unphased} > {$sv_contigs}"]], "SV contig removal");
+			vcf_add_missing_contigs($sys['build'], $sv_contigs);
+			$sv_hiphase_in = $parser->tempFile("_sv_hiphase_in.vcf.gz");
+			$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$sv_contigs} > {$sv_hiphase_in}", [$sv_contigs], [dirname($sv_hiphase_in)]);
+			$parser->execApptainer("htslib", "tabix", "-f -p vcf {$sv_hiphase_in}", [], [dirname($sv_hiphase_in)]);
+			$sv_hiphase_out = $parser->tempFile("_sv_hiphase.vcf.gz");
+			$args[] = "--vcf {$sv_hiphase_in}";
+			$args[] = "--output-vcf {$sv_hiphase_out}";
+			$in_files[] = $sv_hiphase_in;
+		}
+		//without statistical phasing, the reads are haplotagged by HiPhase (otherwise by BamHaplotag, using the joined phase blocks)
+		if (!$statistical_phasing) $args[] = "--output-bam {$tagged_bam_file}";
+		$parser->execApptainer("hiphase", "hiphase", implode(" ", $args), $in_files, [dirname($hiphase_out), dirname($tagged_bam_file)]);
+		$parser->execApptainer("htslib", "bgzip", "-dc {$hiphase_out} > {$phased_tmp}", [$hiphase_out], [dirname($phased_tmp)]);
+		if (file_exists($sv_vcf_file)) $parser->execApptainer("htslib", "bgzip", "-dc {$sv_hiphase_out} > {$phased_sv_tmp}", [$sv_hiphase_out], [dirname($phased_sv_tmp)]);
 	}
-	$parser->execApptainer("longphase", "longphase", implode(" ", $args), [$folder, $genome], [$folder]);
-	
-	//create compressed file and index
-	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $phased_tmp > {$vcf_file}", [], [dirname($vcf_file)]);
+	else
+	{
+		//ONT: phase blocks by LongPhase from PASS SNVs, SVs and 5mC. Indels and multi-allelic variants are phased afterwards by the haplotagged reads (BamHaplotag), which is more accurate than LongPhase '--indels'.
+		//The GNN model of LongPhase is disabled: it unphases ~2% of the SNVs (mostly at block joins) for a minor reduction of switch errors.
+		$args = [];
+		$args[] = "phase";
+		$args[] = "-s {$vcf_pass}";
+		$args[] = "-b {$used_bam_or_cram}";
+		$args[] = "-r {$genome}";
+		$args[] = "-t {$threads}";
+		$args[] = "-o ".substr($phased_tmp, 0, -4);
+		$args[] = "--ont";
+		$args[] = "--disableGNN";
+		if (file_exists($sv_vcf_file))
+		{
+			$args[] = "--sv-file {$sv_vcf_unphased}";
+		}
+		if ($contains_methylation)
+		{
+			$args[] = "--mod-file {$vcf_modcall}";
+		}
+		$parser->execApptainer("longphase", "longphase", implode(" ", $args), [$folder, $genome], [$folder]);
+	}
+
+	//optional: orient and join the read-based phase blocks (SNVs and SVs) by statistical phasing (SHAPEIT4). Joins across gaps of at least 0.1 cM are mostly wrong and are split.
+	if ($statistical_phasing)
+	{
+		$stat_tmp = $parser->tempFile("_stat.vcf");
+		$args = ["-in {$phased_tmp}", "-out {$stat_tmp}", "-threads {$threads}", "-max_cm 0.1"];
+		if (file_exists($sv_vcf_file))
+		{
+			$stat_sv_tmp = $parser->tempFile("_stat_SV.vcf");
+			$args[] = "-sv_in {$phased_sv_tmp} -sv_out {$stat_sv_tmp}";
+			$phased_sv_tmp = $stat_sv_tmp;
+		}
+		$parser->execTool("Tools/phasing_shapeit.php", implode(" ", $args));
+		$phased_tmp = $stat_tmp;
+	}
+
+	//add unphased non-PASS variants, sort, create compressed file and index
+	$phased_merged = $parser->tempFile("_phased_merged.vcf");
+	$parser->execApptainer("ngs-bits", "VcfAdd", "-in {$phased_tmp} {$vcf_nonpass} -out {$phased_merged}", [$phased_tmp, $vcf_nonpass]);
+	$parser->execApptainer("ngs-bits", "VcfSort", "-in {$phased_merged} -compression_level 5 -out {$vcf_file}", [$phased_merged], [dirname($vcf_file)]);
 	$parser->execApptainer("htslib", "tabix", "-f -p vcf $vcf_file", [], [dirname($vcf_file)]);
 	if (file_exists($sv_vcf_file))
 	{
@@ -814,23 +911,29 @@ if (in_array("ph", $steps))
 		$parser->execApptainer("htslib", "tabix", "-f -p vcf $sv_vcf_file", [], [dirname($sv_vcf_file)]);
 	}
 
-	//tag BAM file 
-	$args = [];
-	$args[] = "haplotag";
-	$args[] = "-s {$vcf_file}";
-	$args[] = "-b {$used_bam_or_cram}";
-	$args[] = "-r {$genome}";
-	$args[] = "-t {$threads}";
-	if (file_exists($sv_vcf_file))
+	if ($platform=="PacBio" && !$statistical_phasing)
 	{
-		$args[] = "--sv-file {$sv_vcf_file}";
-	} 
-	
-	$tagged_bam_file = $parser->tempFile(".tagged.bam");
-	$args[] = "-o ".dirname($tagged_bam_file)."/".basename2($tagged_bam_file);
-
-	$parser->execApptainer("longphase", "longphase", implode(" ", $args), [$folder, $genome]);
+		//reads haplotagged by HiPhase
+		$bht_vcf = $parser->tempFile("_hiphase_sorted.vcf");
+		$parser->execApptainer("htslib", "bgzip", "-dc {$vcf_file} > {$bht_vcf}", [$vcf_file], [dirname($bht_vcf)]);
+	}
+	else
+	{
+		//tag BAM file and phase the unphased PASS variants (mainly indels and multi-allelic variants) by the tagged reads (phased variants and all other records are written unchanged)
+		$bht_vcf = $parser->tempFile("_bamhaplotag.vcf");
+		$parser->execApptainer("ngs-bits", "BamHaplotag", "-in {$used_bam_or_cram} -vcf {$vcf_file} -out {$tagged_bam_file} -out_vcf {$bht_vcf} -ref {$genome} -threads {$threads}", [$used_bam_or_cram, $vcf_file, $genome], [dirname($tagged_bam_file), dirname($bht_vcf)]);
+	}
 	$parser->indexBam($tagged_bam_file, $threads);
+	//split multi-allelic variants as in the variant calling. Phased genotypes of the split alleles are completed with the REF allele (e.g. '1|2' > '1|0' and '0|1'), unphased genotypes stay './1'.
+	$bht_split = $parser->tempFile("_bamhaplotag_split.vcf");
+	$pipeline = [];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "-in {$bht_vcf} -no_errors", [$bht_vcf], [], true)];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref {$genome}", [$genome], [], true)];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfStreamSort", "-out {$bht_split}", [], [dirname($bht_split)], true)];
+	$parser->execPipeline($pipeline, "split multi-allelic variants");
+	$bht_vcf = $bht_split;
+	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} {$bht_vcf} > {$vcf_file}", [$bht_vcf], [dirname($vcf_file)]);
+	$parser->execApptainer("htslib", "tabix", "-f -p vcf {$vcf_file}", [], [dirname($vcf_file)]);
 
 	//check if read counts of tagged and untagged BAMs match
 	compare_bam_read_count($used_bam_or_cram, $tagged_bam_file, max(8, $threads), true, true, 0.0, [], $sys['build']);

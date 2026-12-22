@@ -1,0 +1,36 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=LowQual,Description="Low quality">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+##contig=<ID=chr1,length=1500>
+##contig=<ID=chr2,length=700>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	100	.	A	G	30	PASS	.	GT	0|1
+chr1	200	.	C	T	30	PASS	.	GT	1|0
+chr1	300	.	G	A	30	PASS	.	GT	0|1
+chr1	400	.	T	C	30	PASS	.	GT	1|0
+chr1	450	.	A	C	30	PASS	.	GT	0|1
+chr1	500	.	C	G	30	PASS	.	GT	0|1
+chr1	550	.	G	T	30	PASS	.	GT	1|0
+chr1	600	.	T	A	30	PASS	.	GT	1|0
+chr1	700	.	A	T	30	PASS	.	GT	1|0
+chr1	800	.	C	A	30	PASS	.	GT	0|1
+chr1	900	.	G	C	30	PASS	.	GT	0|1
+chr1	1000	.	T	G	30	PASS	.	GT	1|0
+chr1	1500	.	A	G	30	PASS	.	GT	0|1
+chr1	3000	.	C	T	30	PASS	.	GT	0|1
+chr1	3100	.	G	A	30	PASS	.	GT	1|0
+chr1	3200	.	T	C	30	PASS	.	GT	0|1
+chr1	3250	.	A	C	30	PASS	.	GT	1|0
+chr1	3300	.	C	A	30	PASS	.	GT	0|1
+chr1	3400	.	A	G	30	PASS	.	GT	1|0
+chr1	3500	.	G	T	30	PASS	.	GT	0|1
+chr1	3600	.	T	G	30	PASS	.	GT	1|1
+chr1	6000	.	A	C	30	PASS	.	GT	0|1
+chr1	6100	.	C	T	30	PASS	.	GT	0|1
+chr2	100	.	A	G	30	PASS	.	GT:PS	0|1:1
+chr2	200	.	C	T	30	PASS	.	GT:PS	1|0:1
+chr2	300	.	G	A	30	PASS	.	GT:PS	0|1:1
+chr2	400	.	T	C	30	PASS	.	GT:PS	1|0:2
+chr2	500	.	A	T	30	PASS	.	GT:PS	0|1:2
+chr2	600	.	C	G	30	PASS	.	GT:PS	1|0:2

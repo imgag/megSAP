@@ -28,6 +28,7 @@ $parser->addFlag("gpu", "Use DeepVariant container with GPU acceleration support
 $parser->addFlag("add_sample_header", "Add sample header to VCF file.");
 $parser->addFlag("sbx", "Use Roche SBX caller/model/parameters. The following parameters are ignored in this mode: min_af, min_mq, min_bq."); //based on SBX case study https://github.com/google/deepvariant/blob/r1.10/docs/roche-sbx-case-study.md
 $parser->addString("name", "Sample name for the sample header. Has to be set with add_sample_header.", true, "");
+$parser->addOutfile("out_raw", "Additional output file in VCF.GZ format, in which multi-allelic variants are not split (e.g. for phasing).", true);
 $parser->addString("analysistype", "Type of analysis performed for the sample header. Has to be set with add_sample_header.", true, "GERMLINE_SINGLESAMPLE");
 extract($parser->parse($argv));
 
@@ -105,53 +106,58 @@ if ($raw_output)
 	return;
 }
 
-//post-processing
-$pipeline = [];
-//filter variants according to variant quality>5
-$pipeline[] = ["zcat", "$vcf_deepvar_out"];
-$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfFilter", "-qual 5 -remove_invalid -ref $genome", [$genome], [], true)];
-//split complex variants to primitives
-//this step has to be performed before VcfBreakMulti - otherwise mulitallelic variants that contain both 'hom' and 'het' genotypes fail - see NA12878 amplicon test chr2:215632236-215632276
-$pipeline[] = ["", $parser->execApptainer("vcflib", "vcfallelicprimitives", "-kg", [], [], true)];
-//split multi-allelic variants - -no_errors flag can be removed, when vcfallelicprimitives is replaced
-$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "-no_errors", [], [], true)];
-//normalize all variants and align INDELs to the left
-$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref $genome", [$genome], [], true)];
-//sort variants by genomic position
-$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true)];
-//fix errors and merge variants
-$tmp_out = $parser->tempFile(".vcf");
-$pipeline[] = ["php ".repository_basedir()."/src/Tools/vcf_fix.php", "--deepvariant_mode > $tmp_out", false];
-$parser->execPipeline($pipeline, "deepvariant post processing");
-
-//Add header to VCF file
-$vcf = Matrix::fromTSV($tmp_out);
-$comments = $vcf->getComments();
-$comments[] = "#fileformat=VCFv4.2\n";
-$comments[] = "#source=DeepVariant ".get_path("container_deepvariant")."\n";
-$comments[] = "#reference=".genome_fasta($build, false)."\n";
-$comments[] = "#fileDate=".date("Ymd")."\n";
-if ($add_sample_header)
+//post-processing: variant list with split multi-allelic variants and optional variant list with multi-allelic variants
+$outputs = [$out=>true];
+if ($out_raw!="") $outputs[$out_raw] = false;
+foreach($outputs as $out_file => $split_multi)
 {
-	$comments[] = "#ANALYSISTYPE=$analysistype\n";
-	$comments[] = "#PIPELINE=".repository_revision(true)."\n";
-	$comments[] = gsvar_sample_header($name, array("DiseaseStatus"=>"Affected"), "#", "");
+	$pipeline = [];
+	//filter variants according to variant quality>5
+	$pipeline[] = ["zcat", "$vcf_deepvar_out"];
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfFilter", "-qual 5 -remove_invalid -ref $genome", [$genome], [], true)];
+	//split complex variants to primitives
+	//this step has to be performed before VcfBreakMulti - otherwise mulitallelic variants that contain both 'hom' and 'het' genotypes fail - see NA12878 amplicon test chr2:215632236-215632276
+	$pipeline[] = ["", $parser->execApptainer("vcflib", "vcfallelicprimitives", "-kg", [], [], true)];
+	//split multi-allelic variants - -no_errors flag can be removed, when vcfallelicprimitives is replaced
+	if ($split_multi) $pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfBreakMulti", "-no_errors", [], [], true)];
+	//normalize all variants and align INDELs to the left (multi-allelic variants are not normalized)
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfLeftNormalize", "-stream -ref $genome", [$genome], [], true)];
+	//sort variants by genomic position
+	$pipeline[] = ["", $parser->execApptainer("ngs-bits", "VcfStreamSort", "", [], [], true)];
+	//fix errors and merge variants
+	$tmp_out = $parser->tempFile(".vcf");
+	$pipeline[] = ["php ".repository_basedir()."/src/Tools/vcf_fix.php", "--deepvariant_mode > $tmp_out", false];
+	$parser->execPipeline($pipeline, "deepvariant post processing");
+
+	//Add header to VCF file
+	$vcf = Matrix::fromTSV($tmp_out);
+	$comments = $vcf->getComments();
+	$comments[] = "#fileformat=VCFv4.2\n";
+	$comments[] = "#source=DeepVariant ".get_path("container_deepvariant")."\n";
+	$comments[] = "#reference=".genome_fasta($build, false)."\n";
+	$comments[] = "#fileDate=".date("Ymd")."\n";
+	if ($add_sample_header)
+	{
+		$comments[] = "#ANALYSISTYPE=$analysistype\n";
+		$comments[] = "#PIPELINE=".repository_revision(true)."\n";
+		$comments[] = gsvar_sample_header($name, array("DiseaseStatus"=>"Affected"), "#", "");
+	}
+	$vcf->setComments($comments);
+	$vcf->toTSV($tmp_out);
+
+	//zip
+	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp_out > $out_file", [], [dirname($out_file)]);
+
+	//(3) mark off-target variants
+	if ($target_extend>0)
+	{
+		$tmp = $parser->tempFile(".vcf");
+		$parser->execApptainer("ngs-bits", "VariantFilterRegions", "-in $out_file -mark off-target -reg $target -out $tmp", [$out_file, $target]);
+		$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp > $out_file", [], [dirname($out_file)]);
+	}
+
+	//(4) index output file
+	$parser->execApptainer("htslib", "tabix", "-f -p vcf $out_file", [], [dirname($out_file)]);
 }
-$vcf->setComments($comments);
-$vcf->toTSV($tmp_out);
-
-//zip
-$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp_out > $out", [], [dirname($out)]);
-
-//(3) mark off-target variants
-if ($target_extend>0)
-{
-	$tmp = $parser->tempFile(".vcf");
-	$parser->execApptainer("ngs-bits", "VariantFilterRegions", "-in $out -mark off-target -reg $target -out $tmp", [$out, $target]);
-	$parser->execApptainer("htslib", "bgzip", "-c -@ {$threads} $tmp > $out", [], [dirname($out)]);
-}
-
-//(4) index output file
-$parser->execApptainer("htslib", "tabix", "-f -p vcf $out", [], [dirname($out)]);
 
 ?>
