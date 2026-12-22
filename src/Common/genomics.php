@@ -257,19 +257,18 @@ function get_path($name, $throw_on_error=true)
 	return $value;
 }
 
-//Returns the configured short-read aligner. Missing or empty settings default to minibwa.
-function short_read_aligner()
+//Check the two sidecars required by minibwa before mapping.
+function check_minibwa_indexes($fasta)
 {
-	$aligner = get_path("short_read_aligner", false);
-	if (is_string($aligner)) $aligner = trim($aligner);
-	if ($aligner==="") return "minibwa";
-	if (!in_array($aligner, ["bwa-mem2", "minibwa"], true))
+	foreach ([".l2b", ".mbw"] as $suffix)
 	{
-		trigger_error("Invalid 'short_read_aligner' setting. Supported values: bwa-mem2, minibwa.", E_USER_ERROR);
+		$index = $fasta.$suffix;
+		if (!is_file($index) || !is_readable($index) || filesize($index)==0)
+		{
+			trigger_error("Missing, unreadable or empty minibwa index '{$index}'. Index the selected FASTA '{$fasta}' with minibwa index.", E_USER_ERROR);
+		}
 	}
-	return $aligner;
 }
-
 
 /**
 	@brief Function to get central organized db credentials.

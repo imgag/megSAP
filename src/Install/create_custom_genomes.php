@@ -70,8 +70,8 @@ function get_mask_genome($chromosomes, $region2mask, $gene)
 	$masked_genome = "{$out}/{$gene}_{$build}.fa";
 	$parser->execApptainer("ngs-bits", "FastaMask", "-in {$tmp_genome} -reg {$region2mask} -out {$masked_genome}", [], [dirname($masked_genome)]);
 	$parser->execApptainer("samtools", "samtools faidx", $masked_genome, [], [dirname($masked_genome)]);
-	//create BWA index
-	$parser->execApptainer("bwa-mem2", "bwa-mem2".trim(get_path("bwa_mem2_suffix", false)), " index {$masked_genome}", [], [dirname($masked_genome)]);
+	//create minibwa indexes for MRJD
+	$parser->execApptainer("minibwa", "minibwa", "index -t 2 ".escapeshellarg($masked_genome), [$masked_genome], [dirname($masked_genome)]);
 }
 
 //init

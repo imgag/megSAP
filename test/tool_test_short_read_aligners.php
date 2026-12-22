@@ -14,6 +14,9 @@ for ($i=0; $i<400; ++$i)
 		$sequence .= "ACGT"[$byte % 4];
 	}
 }
+//Two exact hits for the BLAT-like query, away from the paired reads.
+$query = substr($sequence, 8000, 150);
+$sequence = substr_replace($sequence, $query, 11000, 150);
 $reference = output_folder()."GRCh38.fa";
 file_put_contents($reference, ">chr1\n".chunk_split($sequence, 80, "\n"));
 $reference_checksum = md5_file($reference);
@@ -37,67 +40,79 @@ file_put_contents($read2, $fastq2);
 $mapping = "php ".escapeshellarg(src_folder()."Tools/mapping_bwa.php")." -in1 ".escapeshellarg($read1)." -in2 ".escapeshellarg($read2)." -sample aligner_test -threads 1";
 $indexing = "php ".escapeshellarg(src_folder()."Install/index_genome.php")." -in ".escapeshellarg($reference)." -threads 1";
 
-//Exercise the default (setting absent) and both explicit selections through real CLI tools.
-foreach (["default" => null, "bwa-mem2" => "bwa-mem2", "minibwa" => "minibwa"] as $label => $selection)
+//Exercise both indexing modes and duplicate marking.
+$overrides = ["genome_fasta_override" => $reference];
+$config = short_read_aligner_test_config($overrides);
+$GLOBALS["path_ini"] = $config;
+$config_arg = " --conf ".escapeshellarg($config);
+
+check_exec($indexing.$config_arg);
+check(md5_file($reference), $reference_checksum);
+foreach ([".l2b", ".mbw", ".fai", ".md5"] as $suffix)
 {
-	$overrides = ["genome_fasta_override" => $reference];
-	if (!is_null($selection)) $overrides["short_read_aligner"] = $selection;
-	$config = short_read_aligner_test_config($overrides);
-	$GLOBALS["path_ini"] = $config;
-	$config_arg = " --conf ".escapeshellarg($config);
-	$aligner = is_null($selection) ? "minibwa" : $selection;
+	check_file_exists($reference.$suffix);
+}
 
-	check_exec($indexing.$config_arg);
-	check(md5_file($reference), $reference_checksum);
-	foreach ($aligner=="minibwa" ? [".l2b", ".mbw", ".fai", ".md5"] : [".0123", ".amb", ".ann", ".bwt.2bit.64", ".pac", ".fai", ".md5"] as $suffix)
+foreach ([false, true] as $dedup)
+{
+	$bam = output_folder()."minibwa".($dedup ? "_dedup" : "").".bam";
+	check_exec($mapping." -out ".escapeshellarg($bam).($dedup ? " -dedup" : "").$config_arg);
+	check_file_exists($bam);
+	check_file_exists($bam.".bai");
+	if (!file_exists($bam)) continue;
+	list($stdout, $stderr, $exit_code) = execApptainer("samtools", "samtools", "quickcheck -v ".escapeshellarg($bam), [$bam], [], false, false, false);
+	check($exit_code, 0);
+	list($header) = execApptainer("samtools", "samtools", "view -H ".escapeshellarg($bam), [$bam]);
+	$header = implode("\n", $header);
+	check(contains($header, "ID:minibwa"), true);
+	check(contains($header, "SM:aligner_test"), true);
+	check(contains($header, "SO:coordinate"), true);
+	list($records) = execApptainer("samtools", "samtools", "view -F 2304 ".escapeshellarg($bam), [$bam]);
+	$observed = [];
+	$duplicates = 0;
+	$with_md = 0;
+	$with_rg = 0;
+	foreach ($records as $record)
 	{
-		check_file_exists($reference.$suffix);
+		$fields = explode("\t", trim($record));
+		$flag = intval($fields[1]);
+		$observed[$fields[0].(($flag & 64) ? "/1" : "/2")] = [$fields[2], intval($fields[3]), ($flag & 16)!=0];
+		if ($flag & 1024) ++$duplicates;
+		if (in_array("MD:Z:150", $fields, true)) ++$with_md;
+		if (in_array("RG:Z:aligner_test", $fields, true)) ++$with_rg;
 	}
+	check(count($records), 6);
+	check($observed, $expected);
+	check($duplicates, $dedup ? 2 : 0);
+	check($with_md, 6);
+	check($with_rg, 6);
+}
+check_exec($indexing." -low_mem".$config_arg);
 
-	foreach ([false, true] as $dedup)
+//Check single-hit and secondary-hit output on the same small reference.
+foreach ([0, 1] as $limit)
+{
+	$hits_path = output_folder()."hits_".$limit.".tsv";
+	check_exec("php ".escapeshellarg(src_folder()."Tools/mapping_blatlike.php")." -seq ".escapeshellarg($query)." -secondary $limit -out ".escapeshellarg($hits_path).$config_arg);
+	check_file_exists($hits_path);
+	if (!is_file($hits_path)) continue;
+	$hits = array_slice(file($hits_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 1);
+	check(count($hits), $limit+1);
+	$starts = [];
+	foreach ($hits as $hit)
 	{
-		$bam = output_folder().$label.($dedup ? "_dedup" : "").".bam";
-		check_exec($mapping." -out ".escapeshellarg($bam).($dedup ? " -dedup" : "").$config_arg);
-		check_file_exists($bam);
-		check_file_exists($bam.".bai");
-		if (!file_exists($bam)) continue;
-		list($stdout, $stderr, $exit_code) = execApptainer("samtools", "samtools", "quickcheck -v ".escapeshellarg($bam), [$bam], [], false, false, false);
-		check($exit_code, 0);
-		list($header) = execApptainer("samtools", "samtools", "view -H ".escapeshellarg($bam), [$bam]);
-		$header = implode("\n", $header);
-		check(contains($header, "ID:{$aligner}"), true);
-		check(contains($header, "SM:aligner_test"), true);
-		check(contains($header, "SO:coordinate"), true);
-		list($records) = execApptainer("samtools", "samtools", "view -F 2304 ".escapeshellarg($bam), [$bam]);
-		$observed = [];
-		$duplicates = 0;
-		$with_md = 0;
-		$with_rg = 0;
-		foreach ($records as $record)
-		{
-			$fields = explode("\t", trim($record));
-			$flag = intval($fields[1]);
-			$observed[$fields[0].(($flag & 64) ? "/1" : "/2")] = [$fields[2], intval($fields[3]), ($flag & 16)!=0];
-			if ($flag & 1024) ++$duplicates;
-			if (in_array("MD:Z:150", $fields, true)) ++$with_md;
-			if (in_array("RG:Z:aligner_test", $fields, true)) ++$with_rg;
-		}
-		check(count($records), 6);
-		check($observed, $expected);
-		check($duplicates, $dedup ? 2 : 0);
-		check($with_md, 6);
-		check($with_rg, 6);
+		$starts[] = explode("-", explode("\t", $hit)[0])[0];
 	}
-	if ($aligner=="minibwa") check_exec($indexing." -low_mem".$config_arg);
+	sort($starts, SORT_NATURAL);
+	if ($limit==1) check($starts, ["chr1:8001", "chr1:11001"]);
 }
 
 //Failure paths must not destroy an existing BAM or mask a reference before validation.
 $sentinel = output_folder()."existing.bam";
 file_put_contents($sentinel, "KEEP EXISTING OUTPUT\n");
-foreach (["invalid_mapping", "invalid_indexing", "missing_index", "empty_index", "missing_container", "bwa_low_mem"] as $case)
+foreach (["invalid_threads", "missing_index", "empty_index", "missing_container"] as $case)
 {
-	$selection = starts_with($case, "invalid") ? "invalid" : ($case=="bwa_low_mem" ? "bwa-mem2" : "minibwa");
-	$overrides = ["short_read_aligner" => $selection, "genome_fasta_override" => $reference];
+	$overrides = ["genome_fasta_override" => $reference];
 	if ($case=="missing_index") rename($reference.".mbw", $reference.".mbw.saved");
 	if ($case=="empty_index") file_put_contents($reference.".mbw", "");
 	if ($case=="missing_container")
@@ -107,12 +122,11 @@ foreach (["invalid_mapping", "invalid_indexing", "missing_index", "empty_index",
 	}
 	$config = short_read_aligner_test_config($overrides);
 	$command = $mapping." -out ".escapeshellarg($sentinel);
-	if ($case=="invalid_indexing") $command = $indexing." -mask";
-	if ($case=="bwa_low_mem") $command = $indexing." -low_mem -mask";
+	if ($case=="invalid_threads") $command = str_replace("-threads 1", "-threads 0", $indexing)." -mask";
 	list($stdout, $stderr, $exit_code) = exec2($command." --conf ".escapeshellarg($config), false);
 	check($exit_code!=0, true);
 	$message = implode("\n", array_merge($stdout, $stderr));
-	$expected_error = starts_with($case, "invalid") ? "Invalid 'short_read_aligner'" : ($case=="bwa_low_mem" ? "-low_mem option requires" : ($case=="missing_container" ? "missing-test-container" : "minibwa index"));
+	$expected_error = $case=="invalid_threads" ? "-threads option must be at least 1" : ($case=="missing_container" ? "missing-test-container" : "minibwa index");
 	check(contains($message, $expected_error), true);
 	check(file_get_contents($sentinel), "KEEP EXISTING OUTPUT\n");
 	check(md5_file($reference), $reference_checksum);

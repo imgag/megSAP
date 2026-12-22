@@ -18,7 +18,6 @@ sigprofilerextractor_data = [path]/data/dbs/SigProfilerExtractor/
 [apptainer-container]
 container_aidiva = 1.4.3-20261123
 container_arriba = v2.5.1-20250904
-container_bwa-mem2 = v2.3-20260126
 container_circos = 0.69-10-20260123
 container_clair3 = v1.2.0-20251119
 container_clair-mosaic = v0.1.0-20260206
@@ -84,9 +83,6 @@ cnv_bin_size_shallow_wgs = 5000
 cnv_bin_size_longread_wgs = 10000
 use_deepsomatic = false
 use_clair3 = false
-;Short-read DNA aligner: minibwa (default) or bwa-mem2. Also used by index_genome.php.
-short_read_aligner = minibwa
-bwa_mem2_suffix = 
 annotate_refseq_consequences = false
 location = ""
 custom_columns_test['ngsd_counts'] = "[path]/test/data/an_vcf_custom.vcf.gz;COUNTS;NGSD counts"

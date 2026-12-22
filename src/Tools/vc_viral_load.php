@@ -30,8 +30,7 @@ if (!is_file($viral_genome) || !is_readable($viral_genome) || filesize($viral_ge
 	trigger_error("Viral reference genome missing, unreadable or empty: {$viral_genome}.", E_USER_ERROR);
 }
 
-$index_suffixes = short_read_aligner()=="minibwa" ? [".l2b", ".mbw"] : [".bwt.2bit.64"];
-foreach ($index_suffixes as $suffix)
+foreach ([".l2b", ".mbw"] as $suffix)
 {
 	$index = $viral_genome.$suffix;
 	if (file_exists($index) && (!is_file($index) || !is_readable($index)))

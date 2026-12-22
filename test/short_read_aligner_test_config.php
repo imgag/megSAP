@@ -8,7 +8,7 @@ function short_read_aligner_test_config($overrides)
 	$previous_config = isset($GLOBALS["path_ini"]) ? $GLOBALS["path_ini"] : null;
 	if (isset($options["conf"])) $GLOBALS["path_ini"] = $options["conf"];
 	$settings = [];
-	foreach (["container_folder", "local_data", "data_folder", "megSAP_container_used", "container_bwa-mem2", "container_minibwa", "container_samtools", "container_samblaster", "bwa_mem2_suffix", "genome_fasta_override"] as $key)
+	foreach (["container_folder", "local_data", "data_folder", "megSAP_container_used", "container_minibwa", "container_samtools", "container_samblaster", "genome_fasta_override"] as $key)
 	{
 		$settings[$key] = get_path($key, false);
 	}

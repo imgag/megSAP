@@ -1,7 +1,6 @@
 <?php
 
 require_once("framework.php");
-require_once("short_read_aligner_test_config.php");
 require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../src/Common/genomics.php");
 
 $name = "mapping_bwa";

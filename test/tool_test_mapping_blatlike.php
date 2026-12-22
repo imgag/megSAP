@@ -13,8 +13,8 @@ check_exec("php ".src_folder()."/Tools/{$name}.php -seq CTGGGTGACAGAGTGAGACCCTGT
 check_file($out_file1, data_folder().$name."_out1.tsv");
 
 //test 2 - no result
-$out_file2 = output_folder().$name."_out1.tsv";
-$log_file2 = output_folder().$name."_out1.log";
+$out_file2 = output_folder().$name."_out2.tsv";
+$log_file2 = output_folder().$name."_out2.log";
 check_exec("php ".src_folder()."/Tools/{$name}.php -seq TTCCCTTCCCCACTGTAGTGGGA -secondary 4 -out $out_file2 --log $log_file2");
 check_file($out_file2, data_folder().$name."_out2.tsv");
 

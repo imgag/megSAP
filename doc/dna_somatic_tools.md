@@ -32,7 +32,7 @@ Viral load:
 | step                                           | tool                     | version              | comments                                            |
 |------------------------------------------------|--------------------------|----------------------|-----------------------------------------------------|
 | Filtering reads                                | samtools                 | 1.17                 |                                                     |
-| Mapping                                        | bwa mem2                 | 2.2.1                |                                                     |
+| Mapping                                        | minibwa                  | r429                 |                                                     |
 | Variant calling                                | freebayes                | 1.3.6                |                                                     |
 | Statistics - Coverage                          | BedCoverage              | ngs-bits latest      |                                                     |
 | Statistics - BedReadCount                      | BedReadCount             | ngs-bits latest      |                                                     |

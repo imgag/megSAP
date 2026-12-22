@@ -2,7 +2,7 @@
 
 Currently only Linux is supported!  
 
-*Note: Indexing the genome with bwa-mem2 requires about 60BG of RAM. Do not try to install megSAP on a machine with less than 64GB of RAM!*
+*Note: Use at least 64 GB RAM for standard human genome indexing with minibwa or use the slower `-low_mem` option.*
 
 ## Base dependencies
 
