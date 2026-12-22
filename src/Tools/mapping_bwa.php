@@ -22,6 +22,15 @@ extract($parser->parse($argv));
 
 $parser->log("Short-read aligner: minibwa");
 $genome = genome_fasta($build);
+
+//Broken quoting can merge both FASTQ paths into one argument and produce a header-only BAM.
+foreach ([$in1, $in2, $genome, $out] as $path)
+{
+	if (strpos($path, "'")!==false)
+	{
+		trigger_error("Apostrophes are not supported in mapping paths: {$path}", E_USER_ERROR);
+	}
+}
 require_minibwa_indexes($genome);
 
 //set read group information
