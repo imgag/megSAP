@@ -9,7 +9,7 @@ start_test($name);
 //Use the repository settings and compare against the existing expected BAMs.
 $config = repository_basedir()."settings.ini";
 $GLOBALS["path_ini"] = $config;
-$config_arg = " --conf ".escapeshellarg($config);
+$config_arg = " --conf '{$config}'";
 
 $in1_file = data_folder().$name."_in1.fastq.gz";
 $in2_file = data_folder().$name."_in2.fastq.gz";

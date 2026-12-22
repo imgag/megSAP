@@ -71,7 +71,7 @@ function get_mask_genome($chromosomes, $region2mask, $gene)
 	$parser->execApptainer("ngs-bits", "FastaMask", "-in {$tmp_genome} -reg {$region2mask} -out {$masked_genome}", [], [dirname($masked_genome)]);
 	$parser->execApptainer("samtools", "samtools faidx", $masked_genome, [], [dirname($masked_genome)]);
 	//create minibwa indexes for MRJD
-	$parser->execApptainer("minibwa", "minibwa", "index -t 2 ".escapeshellarg($masked_genome), [$masked_genome], [dirname($masked_genome)]);
+	$parser->execApptainer("minibwa", "minibwa", "index -t 2 '{$masked_genome}'", [$masked_genome], [dirname($masked_genome)]);
 }
 
 //init

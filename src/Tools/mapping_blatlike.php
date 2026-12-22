@@ -30,15 +30,15 @@ $tmp_fasta = $parser->tempFile(".fa");
 file_put_contents($tmp_fasta, ">MY_READ\n{$seq}");
 
 //Print secondary alignments as separate SAM records for the hit parser.
-check_minibwa_indexes($genome_fasta);
+require_minibwa_indexes($genome_fasta);
 if ($secondary<0) trigger_error("The -secondary limit must be non-negative.", E_USER_ERROR);
 $args = [
 	"map",
 	"-N ".max(50, $secondary),
 	"--outn=".max(50, $secondary),
 	"--outs=0.5",
-	escapeshellarg($genome_fasta),
-	escapeshellarg($tmp_fasta)
+	"'{$genome_fasta}'",
+	"'{$tmp_fasta}'"
 ];
 list($stdout, $stderr) = $parser->execApptainer("minibwa", "minibwa", implode(" ", $args), [$genome_fasta], []);
 

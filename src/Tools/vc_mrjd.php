@@ -94,9 +94,8 @@ function remap_reads($reads_r1, $reads_r2, $masked_genome)
 	global $build;
 	//remap to modified genome
 	$pipeline = [];
-	check_minibwa_indexes($masked_genome);
-	$params = "map ".escapeshellarg($masked_genome)." -K 100000000 -Y -b MD -t {$threads}";
-	$params .= " ".escapeshellarg($reads_r1)." ".escapeshellarg($reads_r2);
+	require_minibwa_indexes($masked_genome);
+	$params = "map '{$masked_genome}' -K 100000000 -Y -b MD -t {$threads} '{$reads_r1}' '{$reads_r2}'";
 	$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", $params, [$masked_genome], [], true)];
 	$pipeline[] = ["", $parser->execApptainer("samblaster", "samblaster", "", [], [], true)]; 
 	$tmp_unsorted = $parser->tempFile("_unsorted.bam");

@@ -25,23 +25,20 @@ if ($barcode_correction && !isset($viral_bam_raw))
 
 // Check the same FASTA that mapping_bwa.php will use.
 $viral_genome = genome_fasta($build_viral);
-if (!is_file($viral_genome) || !is_readable($viral_genome) || filesize($viral_genome)==0)
+if (!file_exists_readable_notempty($viral_genome))
 {
 	trigger_error("Viral reference genome missing, unreadable or empty: {$viral_genome}.", E_USER_ERROR);
 }
 
-foreach ([".l2b", ".mbw"] as $suffix)
+try
 {
-	$index = $viral_genome.$suffix;
-	if (file_exists($index) && (!is_file($index) || !is_readable($index)))
-	{
-		trigger_error("Cannot read viral reference index: {$index}.", E_USER_ERROR);
-	}
-	if (!is_file($index) || filesize($index)==0)
-	{
-		$parser->execTool("Install/index_genome.php", "-in ".escapeshellarg($viral_genome));
-		break;
-	}
+	check_minibwa_indexes($viral_genome);
+}
+catch (MissingMinibwaIndexException $e)
+{
+	$parser->execTool("Install/index_genome.php", "-in '{$viral_genome}'");
+	clearstatcache();
+	require_minibwa_indexes($viral_genome);
 }
 
 //target file for viral sequences

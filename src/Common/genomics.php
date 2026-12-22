@@ -257,16 +257,40 @@ function get_path($name, $throw_on_error=true)
 	return $value;
 }
 
-//Check the two sidecars required by minibwa before mapping.
+//Only missing or empty minibwa indexes can be rebuilt automatically.
+class MissingMinibwaIndexException extends RuntimeException {}
+
+//Check both files before reporting missing indexes so an unreadable file always stops the analysis.
 function check_minibwa_indexes($fasta)
 {
+	$missing = [];
 	foreach ([".l2b", ".mbw"] as $suffix)
 	{
 		$index = $fasta.$suffix;
-		if (!is_file($index) || !is_readable($index) || filesize($index)==0)
+		if (file_exists_readable_notempty($index)) continue;
+
+		if ((file_exists($index) || is_link($index)) && (!is_file($index) || !is_readable($index)))
 		{
-			trigger_error("Missing, unreadable or empty minibwa index '{$index}'. Index the selected FASTA '{$fasta}' with minibwa index.", E_USER_ERROR);
+			trigger_error("Cannot read minibwa index '{$index}'.", E_USER_ERROR);
 		}
+		$missing[] = $index;
+	}
+	if (!empty($missing))
+	{
+		throw new MissingMinibwaIndexException("Missing or empty minibwa index: ".implode(", ", $missing).". Index the selected FASTA '{$fasta}' with minibwa index.");
+	}
+}
+
+//Report the failure through ToolBase when the caller requires pre-built indexes.
+function require_minibwa_indexes($fasta)
+{
+	try
+	{
+		check_minibwa_indexes($fasta);
+	}
+	catch (MissingMinibwaIndexException $e)
+	{
+		trigger_error($e->getMessage(), E_USER_ERROR);
 	}
 }
 

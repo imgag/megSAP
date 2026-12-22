@@ -45,7 +45,7 @@ if ($mask || ($additional_masking_region != ""))
 //minibwa indexes: <FASTA>.l2b and <FASTA>.mbw
 $index_params = "index -t {$threads}";
 if ($low_mem) $index_params .= " -l";
-$index_params .= " ".escapeshellarg($in);
+$index_params .= " '{$in}'";
 $parser->execApptainer("minibwa", "minibwa", $index_params, [$in], [dirname($in)]);
 
 //samtools FAI file

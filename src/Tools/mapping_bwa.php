@@ -22,7 +22,7 @@ extract($parser->parse($argv));
 
 $parser->log("Short-read aligner: minibwa");
 $genome = genome_fasta($build);
-check_minibwa_indexes($genome);
+require_minibwa_indexes($genome);
 
 //set read group information
 if ($sample=="") $sample = basename2($out);
@@ -48,8 +48,9 @@ $in_files = [$in1, $in2, $genome];
 
 //map paired reads
 $pipeline = array();
-$minibwa_params = "map ".escapeshellarg($genome)." -K 100000000 -Y -b MD -R ".escapeshellarg("@RG\\t".implode("\\t", $group_props))." -t $threads";
-$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", "$minibwa_params ".escapeshellarg($in1)." ".escapeshellarg($in2), $in_files, [], true)];
+$read_group = "@RG\\t".implode("\\t", $group_props);
+$minibwa_params = "map '{$genome}' -K 100000000 -Y -b MD -R \"{$read_group}\" -t {$threads}";
+$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", "{$minibwa_params} '{$in1}' '{$in2}'", $in_files, [], true)];
 
 //duplicate marking with samblaster
 if ($dedup)

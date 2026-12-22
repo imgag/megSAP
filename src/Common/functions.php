@@ -1145,6 +1145,12 @@ function str_simplified(string $text): string
 	return preg_replace('/\s+/', ' ', trim($text));
 }
 
+//Returns true for a readable, non-empty regular file.
+function file_exists_readable_notempty($filename)
+{
+	return is_file($filename) && is_readable($filename) && filesize($filename)>0;
+}
+
 //returns if a file exists and is not empty
 function exists_and_not_empty($filename)
 {
