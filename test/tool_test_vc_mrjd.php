@@ -7,9 +7,6 @@ require_once("framework.php");
 $name = "vc_mrjd";
 start_test($name);
 
-//Support private masked references while preparing a new installation.
-$mrjd_dir = getenv("MEGSAP_TEST_MRJD_DIR") ?: get_path("data_folder")."/mrjd/";
-
 
 //base test, multi-threaded
 $out_file1 = output_folder().$name."_out1.vcf.gz";
@@ -20,7 +17,7 @@ $args[] = "-in ".data_folder().$name."_in1.cram";
 $args[] = "-out $out_file1";
 $args[] = "-source ".data_folder().$name."_in_source_region.bed";
 $args[] = "-target ".data_folder().$name."_in_target_region.bed";
-$args[] = "-masked_genome_folder ".escapeshellarg($mrjd_dir);
+$args[] = "-masked_genome_folder ".get_path("data_folder")."/mrjd/";
 $args[] = "-threads 4";
 $args[] = "-keep_bam";
 $args[] = "-blacklist ".data_folder().$name."_in1_blacklist.vcf";
@@ -40,7 +37,7 @@ $args[] = "-in ".data_folder().$name."_in1.cram";
 $args[] = "-out $out_file2";
 $args[] = "-source ".data_folder().$name."_in_source_region.bed";
 $args[] = "-target ".data_folder().$name."_in_target_region.bed";
-$args[] = "-masked_genome_folder ".escapeshellarg($mrjd_dir);
+$args[] = "-masked_genome_folder ".get_path("data_folder")."/mrjd/";
 $args[] = "-threads 1";
 $args[] = "-flag_blacklist";
 $args[] = "-blacklist ".data_folder().$name."_in2_blacklist.vcf.gz";

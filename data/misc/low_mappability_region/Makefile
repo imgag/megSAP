@@ -15,8 +15,7 @@ fastq:
 	BedToFasta -in chunks.bed | php fasta2fastq.php | gzip -1 > data.fastq.gz
 
 mapped:
-	# Mark split supplementary hits as secondary for the mappability calculation.
-	$(or $(MINIBWA),minibwa) map -t 5 -b MD /tmp/local_ngs_data_GRCh38/GRCh38.fa data.fastq.gz | awk 'BEGIN{FS=OFS="\t"} !/^@/ && int($$2/2048)%2 {$$2=$$2-2048+256*(1-int($$2/256)%2)} {print}' | /mnt/storage1/share/opt/samtools-1.15.1/samtools view -1 - > tmp.bam
+	/mnt/storage1/share/opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 5 /tmp/local_ngs_data_GRCh38/GRCh38.fa -M data.fastq.gz | /mnt/storage1/share/opt/samtools-1.15.1/samtools view -1 - > tmp.bam
 	/mnt/storage1/share/opt/samtools-1.15.1/samtools sort tmp.bam -T sort_tmp -O bam -o mapped.bam
 	samtools index mapped.bam
 	rm tmp.bam
@@ -41,8 +40,7 @@ wgs_data:
 	BedToFasta -in wgs_chunks.bed | php fasta2fastq.php | gzip -1 > wgs_data.fastq.gz
 
 wgs_mapped:
-	# Mark split supplementary hits as secondary for the mappability calculation.
-	$(or $(MINIBWA),minibwa) map -t 5 -b MD /tmp/local_ngs_data_GRCh38/GRCh38.fa wgs_data.fastq.gz | awk 'BEGIN{FS=OFS="\t"} !/^@/ && int($$2/2048)%2 {$$2=$$2-2048+256*(1-int($$2/256)%2)} {print}' | /mnt/storage1/share/opt/samtools-1.15.1/samtools view -1 - > tmp.bam
+	/mnt/storage1/share/opt/bwa-mem2-2.2.1_x64-linux/bwa-mem2 mem -t 5 /tmp/local_ngs_data_GRCh38/GRCh38.fa -M wgs_data.fastq.gz | /mnt/storage1/share/opt/samtools-1.15.1/samtools view -1 - > tmp.bam
 	/mnt/storage1/share/opt/samtools-1.15.1/samtools sort tmp.bam -T sort_tmp -O bam -o wgs_mapped.bam
 	samtools index wgs_mapped.bam
 	rm tmp.bam
