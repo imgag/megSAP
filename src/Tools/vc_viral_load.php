@@ -23,12 +23,22 @@ if ($barcode_correction && !isset($viral_bam_raw))
     $viral_bam_raw = $parser->tempFile("_viral_before_dedup.bam");
 }
 
-//create viral genome index if missing
-$viral_genome  = get_path("data_folder")."/genomes/{$build_viral}.fa";
-if(!file_exists($viral_genome)) trigger_error("Viral reference genome mnissing: {$viral_genome}.", E_USER_ERROR);
-if (file_exists($viral_genome) && !file_exists($viral_genome.".bwt.2bit.64"))
+// Check the same FASTA that mapping_bwa.php will use.
+$viral_genome = genome_fasta($build_viral);
+if (!file_exists_readable_notempty($viral_genome))
 {
-	$parser->execTool("Install/index_genome.php", "-in {$viral_genome}");
+	trigger_error("Viral reference genome missing, unreadable or empty: {$viral_genome}.", E_USER_ERROR);
+}
+
+try
+{
+	check_minibwa_indexes($viral_genome);
+}
+catch (MissingMinibwaIndexException $e)
+{
+	$parser->execTool("Install/index_genome.php", "-in '{$viral_genome}'");
+	clearstatcache();
+	require_minibwa_indexes($viral_genome);
 }
 
 //target file for viral sequences

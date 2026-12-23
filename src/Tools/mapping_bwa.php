@@ -9,19 +9,29 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../Common/all.php");
 error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 
 // parse command line arguments
-$parser = new ToolBase("mapping_bwa", "Maps paired-end reads to a reference genome using bwa.");
+$parser = new ToolBase("mapping_bwa", "Maps paired-end reads using minibwa.");
 $parser->addInfile("in1",  "Input file in FASTQ format. Forward read.", false);
 $parser->addInfile("in2",  "Input file in FASTQ format. Reverse read.", false);
 $parser->addOutfile("out",  "Output file in BAM format (sorted).", false);
 //optional
-$parser->addString("build", "The genome build to use. The genome must be indexed for BWA!", true, "GRCh38");
+$parser->addString("build", "The genome build to use. The genome must be indexed with minibwa!", true, "GRCh38");
 $parser->addString("sample", "Sample name to use in BAM header. If unset the basename of the 'out' file is used.", true, "");
 $parser->addInt("threads", "Maximum number of threads used.", true, 2);
 $parser->addFlag("dedup", "Mark duplicates after alignment.");
 extract($parser->parse($argv));
 
-//remove out file if existing
-if(file_exists($out)) unlink($out);
+$parser->log("Short-read aligner: minibwa");
+$genome = genome_fasta($build);
+
+//Broken quoting can merge both FASTQ paths into one argument and produce a header-only BAM.
+foreach ([$in1, $in2, $genome, $out] as $path)
+{
+	if (strpos($path, "'")!==false)
+	{
+		trigger_error("Apostrophes are not supported in mapping paths: {$path}", E_USER_ERROR);
+	}
+}
+require_minibwa_indexes($genome);
 
 //set read group information
 if ($sample=="") $sample = basename2($out);
@@ -42,20 +52,16 @@ if(db_is_enabled("NGSD"))
 	}
 }
 
-//set input files for bwa-mem2 container
-$genome = genome_fasta($build);
-
+//set input files for the aligner container, including the index directory
 $in_files = [$in1, $in2, $genome];
 
-//mapping with bwa
+//map paired reads
 $pipeline = array();
-$bwa_params = "mem $genome -K 100000000 -Y -R '@RG\\t".implode("\\t", $group_props)."' -t $threads -v 2";
+$read_group = "@RG\\t".implode("\\t", $group_props);
+$minibwa_params = "map '{$genome}' -K 100000000 -Y -b MD -R \"{$read_group}\" -t {$threads}";
+$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", "{$minibwa_params} '{$in1}' '{$in2}'", $in_files, [], true)];
 
-//select the correct binary
-$suffix = trim(get_path("bwa_mem2_suffix", false));
-$pipeline[] = ["", $parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", "$bwa_params $in1 $in2", $in_files, [], true)];
-
-//duplicate removal with samblaster
+//duplicate marking with samblaster
 if ($dedup)
 {
 	$pipeline[] = ["", $parser->execApptainer("samblaster", "samblaster", "", [], [], true)];
@@ -65,7 +71,10 @@ if ($dedup)
 $tmp_unsorted = $parser->tempFile("_unsorted.bam");
 $pipeline[] = ["", $parser->execApptainer("samtools", "samtools", "view -Sb - > $tmp_unsorted", [], [], true)];
 
-//execute (BWA -> samblaster -> BAM conversion)
+//only remove an existing output after configuration, index and container checks
+if(file_exists($out)) unlink($out);
+
+//execute (aligner -> optional samblaster -> BAM conversion)
 $parser->execPipeline($pipeline, "mapping");
 $parser->sortBam($tmp_unsorted, $out, $threads, $build);
 $parser->indexBam($out, $threads);

@@ -1,0 +1,65 @@
+Bootstrap: docker
+From: ubuntu:24.04
+
+%labels
+    org.opencontainers.image.title minibwa
+    org.opencontainers.image.source https://github.com/lh3/minibwa
+    org.opencontainers.image.revision 18bd00aaa868529c9dc5357a59d767d17d5da44a
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    apt-get install -y --no-install-recommends \
+        build-essential git ca-certificates zlib1g-dev zlib1g libgomp1
+
+    mkdir -p /opt
+    cd /opt
+    git clone https://github.com/lh3/minibwa.git
+    cd minibwa
+    git checkout --detach 18bd00aaa868529c9dc5357a59d767d17d5da44a
+    make -j2 omp=1
+    install -m 0755 minibwa /usr/local/bin/minibwa
+
+    # Keep the exact source and its licenses with the installed binary.
+    git rev-parse HEAD > SOURCE_COMMIT
+    make clean
+    rm -rf .git
+
+    # zlib1g and libgomp1 remain installed as explicit runtime dependencies.
+    apt-get purge -y build-essential git zlib1g-dev
+    apt-get autoremove -y
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%environment
+    export LC_ALL=C
+    export PATH=/usr/local/bin:$PATH
+
+%runscript
+    exec /usr/local/bin/minibwa "$@"
+
+%test
+    set -eu
+    /usr/local/bin/minibwa version
+    test_dir=$(mktemp -d /tmp/minibwa-test.XXXXXX)
+    trap 'rm -rf "$test_dir"' EXIT
+    /usr/local/bin/minibwa index -t 2 /opt/minibwa/test/chrM-human.fa.gz "$test_dir/ref"
+    /usr/local/bin/minibwa map -K 100000000 -Y -b MD -t 2 \
+        -R '@RG\tID:container_test\tSM:container_test' \
+        "$test_dir/ref" \
+        /opt/minibwa/test/chrM-read_1.fa.gz \
+        /opt/minibwa/test/chrM-read_2.fa.gz > "$test_dir/out.sam"
+    awk -F '\t' '
+        $1 == "@RG" && $2 == "ID:container_test" { rg=1 }
+        $1 == "@PG" && $2 == "ID:minibwa" { pg=1 }
+        $1 !~ /^@/ {
+            reads++
+            if (int($2 / 4) % 2 == 0) {
+                mapped++
+                for (i=12; i<=NF; i++) if ($i ~ /^MD:Z:/) md++
+            }
+        }
+        END { exit !(rg && pg && reads >= 2000 && mapped > 0 && md == mapped) }
+    ' "$test_dir/out.sam"

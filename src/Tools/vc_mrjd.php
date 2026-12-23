@@ -15,7 +15,7 @@ $parser->addOutfile("out", "Output VCF.GZ file.", false);
 
 $parser->addInfile("target", "BED file with target region for variant calling.", false);
 $parser->addInfile("source", "BED file with source region for remapping calling.", false);
-$parser->addInfile("masked_genome_folder", "Folder containing custom masked genomes for each gene (requires bwa-mem2 index).", false);
+$parser->addInfile("masked_genome_folder", "Folder containing custom masked genomes for each gene (requires minibwa .l2b and .mbw indexes).", false);
 
 //optional
 $parser->addString("build", "The genome build to use.", true, "GRCh38");
@@ -94,10 +94,9 @@ function remap_reads($reads_r1, $reads_r2, $masked_genome)
 	global $build;
 	//remap to modified genome
 	$pipeline = [];
-	$bwa_params = "mem {$masked_genome} -K 100000000 -Y -t {$threads} -v 2";
-	$suffix = trim(get_path("bwa_mem2_suffix", false));
-
-	$pipeline[] = ["", $parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", "{$bwa_params} {$reads_r1} {$reads_r2}", [$masked_genome], [], true)];
+	require_minibwa_indexes($masked_genome);
+	$params = "map '{$masked_genome}' -K 100000000 -Y -b MD -t {$threads} '{$reads_r1}' '{$reads_r2}'";
+	$pipeline[] = ["", $parser->execApptainer("minibwa", "minibwa", $params, [$masked_genome], [], true)];
 	$pipeline[] = ["", $parser->execApptainer("samblaster", "samblaster", "", [], [], true)]; 
 	$tmp_unsorted = $parser->tempFile("_unsorted.bam");
 	$pipeline[] = ["", $parser->execApptainer("samtools", "samtools", "view -Sb - > $tmp_unsorted", [], [], true)];

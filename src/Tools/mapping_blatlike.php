@@ -9,7 +9,7 @@ require_once(dirname($_SERVER['SCRIPT_FILENAME'])."/../Common/all.php");
 error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 
 // parse command line arguments
-$parser = new ToolBase("mapping_blatlike", "Maps reads to a reference genome using bwa.");
+$parser = new ToolBase("mapping_blatlike", "Maps reads to a reference genome using minibwa.");
 $parser->addString("seq", "DNA sequence to map to the reference genome.", false);
 //optional
 $parser->addOutfile("out",  "Output TSV file. Writes to STDOUT if unset.", true);
@@ -29,16 +29,18 @@ $genome_fasta = genome_fasta($build);
 $tmp_fasta = $parser->tempFile(".fa");
 file_put_contents($tmp_fasta, ">MY_READ\n{$seq}");
 
-//run minimap
+//Print secondary alignments as separate SAM records for the hit parser.
+require_minibwa_indexes($genome_fasta);
+if ($secondary<0) trigger_error("The -secondary limit must be non-negative.", E_USER_ERROR);
 $args = [
-	"mem",
-	$genome_fasta,
-	"-a",
-	"-c {$secondary}",
-	$tmp_fasta
+	"map",
+	"-N ".max(50, $secondary),
+	"--outn=".max(50, $secondary),
+	"--outs=0.5",
+	"'{$genome_fasta}'",
+	"'{$tmp_fasta}'"
 ];
-$suffix = trim(get_path("bwa_mem2_suffix", false));
-list($stdout, $stderr) = $parser->execApptainer("bwa-mem2", "bwa-mem2{$suffix}", implode(" ", $args), [$genome_fasta], []);
+list($stdout, $stderr) = $parser->execApptainer("minibwa", "minibwa", implode(" ", $args), [$genome_fasta], []);
 
 //debug output
 if ($debug)
@@ -76,6 +78,9 @@ foreach($stdout as $line)
 	
 	//skip unmapped
 	if ($chr=='*') continue;
+
+	//Exclude supplementary alignments from the candidate hit list.
+	if ((intval($flags) & 0x800)!=0) continue;
 
 	$length = match_length($cigar);
 	$edit_distance = "";

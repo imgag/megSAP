@@ -42,7 +42,7 @@ The following tools are used for mapping (step `ma`) and small variants calling/
 | task                                           | tool                 | comments                                         |
 |------------------------------------------------|----------------------|--------------------------------------------------|
 | mapping - adapter and quality trimming         | SeqPurge             | Skipped in in DRAGEN mode.                       |
-| mapping - mapping and alignment                | bwa-mem2             | Performed by DRAGEN in DRAGEN mode.              |
+| mapping - mapping and alignment                | minibwa              | Performed by DRAGEN in DRAGEN mode.              |
 | mapping - duplicate marking                    | samblaster           | Performed by DRAGEN in DRAGEN mode.              |
 | variant calling - calling of SNVs and InDels   | DeepVariant          | Performed by DRAGEN in DRAGEN mode.              |
 | variant calling - decompose complex variants   | vcfallelicprimitives | Performed by DRAGEN in DRAGEN mode.              |
