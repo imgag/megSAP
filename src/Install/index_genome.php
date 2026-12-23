@@ -10,7 +10,7 @@ error_reporting(E_ERROR | E_WARNING | E_PARSE | E_NOTICE);
 //parse command line arguments
 $parser = new ToolBase("index_genome", "Indexes a genome FASTA with minibwa and samtools.");
 $parser->addInfile("in", "FASTA file to index.", false);
-$parser->addInt("threads", "Number of threads for minibwa indexing (requires OpenMP).", true, 2);
+$parser->addInt("threads", "Number of threads for minibwa indexing (requires OpenMP).", true, 6);
 $parser->addFlag("low_mem", "Use minibwa's slower, low-memory indexing algorithm.");
 $parser->addFlag("mask", "Mask false duplications in GRCh38 (see https://www.nature.com/articles/s41587-021-01158-1).");
 $parser->addInfile("additional_masking_region", "BED file containing additional regions which should be masked (e.g. for targeted calling)", true);

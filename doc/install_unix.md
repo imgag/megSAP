@@ -2,7 +2,7 @@
 
 Currently only Linux is supported!  
 
-*Note: Use at least 64 GB RAM for standard human genome indexing with minibwa or use the slower `-low_mem` option.*
+*Use at least 64 GB of RAM for standard human genome indexing with minibwa. With the slower `-low_mem` option, minibwa r429 used just over 8 GiB of RAM (8.6 GB peak RSS) to index GRCh38. Allow additional memory for the operating system and other processes.*
 
 ## Base dependencies
 
