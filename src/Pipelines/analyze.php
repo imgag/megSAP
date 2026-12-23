@@ -435,6 +435,7 @@ else if ($bam_or_cram_exists)
 		{
 			$params[] = "-single_end";
 		}
+		$params[] = "-threads $threads";
 		$parser->execApptainer("ngs-bits", "MappingQC", implode(" ", $params), $in_files);
 	}
 
